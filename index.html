@@ -1,0 +1,2628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ReCircuit // Team DEEP THINKERS</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & BASE RESET
+       ========================================================================== */
+    :root {
+      --bg-void: #04080c;
+      --bg-surface: #070e15;
+      --bg-glass: rgba(8, 15, 23, 0.74);
+      --bg-glass-strong: rgba(6, 12, 19, 0.94);
+
+      --emerald: #10b981;
+      --emerald-bright: #34d399;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(16, 185, 129, 0.36);
+
+      --cyan: #06b6d4;
+      --cyan-bright: #22d3ee;
+      --cyan-dim: rgba(6, 182, 212, 0.14);
+      --cyan-border: rgba(6, 182, 212, 0.36);
+
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.14);
+
+      --border-glass: rgba(255, 255, 255, 0.09);
+      --border-spec: rgba(255, 255, 255, 0.18);
+
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+      --text-dim: #64748b;
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --r-sm: 8px;
+      --r-md: 14px;
+      --r-lg: 20px;
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      background: var(--bg-void);
+      position: relative;
+      padding-bottom: 74px;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-void); }
+    ::-webkit-scrollbar-thumb { background: rgba(16, 185, 129, 0.3); border-radius: 99px; }
+
+    /* ==========================================================================
+       1. CINEMATIC PCB ASSEMBLY LAUNCH ANIMATION
+       ========================================================================== */
+    #boot-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 48%, #071923 0%, #03060a 78%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+      overflow: hidden;
+    }
+    #boot-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    .boot-skip {
+      position: absolute;
+      top: 18px;
+      right: 20px;
+      padding: 8px 16px;
+      border-radius: 99px;
+      background: rgba(8, 16, 24, 0.88);
+      border: 1px solid var(--cyan-border);
+      color: var(--cyan-bright);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      z-index: 5;
+      transition: 0.2s;
+    }
+    .boot-skip:hover { background: var(--cyan-dim); box-shadow: 0 0 18px rgba(6, 182, 212, 0.4); }
+
+    .pcb-stage { width: 100%; max-width: 720px; perspective: 1000px; }
+    .pcb-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      filter: drop-shadow(0 18px 45px rgba(16, 185, 129, 0.16));
+      animation: pcbSurge 0.7s ease 2.4s forwards;
+    }
+    @keyframes pcbSurge {
+      0% { filter: drop-shadow(0 18px 45px rgba(16, 185, 129, 0.16)); }
+      50% { filter: drop-shadow(0 0 42px rgba(16, 185, 129, 0.8)) drop-shadow(0 0 26px rgba(6, 182, 212, 0.65)); }
+      100% { filter: drop-shadow(0 10px 30px rgba(6, 182, 212, 0.35)); }
+    }
+
+    .pcb-scanline { animation: scanSweep 1.1s linear 0.1s forwards; opacity: 0; }
+    @keyframes scanSweep {
+      0% { transform: translateY(0); opacity: 0.95; }
+      90% { opacity: 0.8; }
+      100% { transform: translateY(310px); opacity: 0; }
+    }
+
+    .pcb-trace {
+      stroke-dasharray: 520;
+      stroke-dashoffset: 520;
+      animation: routeTrace 1s var(--spring) 0.45s forwards;
+    }
+    .pcb-trace.t2 { animation-delay: 0.65s; }
+    .pcb-trace.t3 { animation-delay: 0.85s; }
+    @keyframes routeTrace { to { stroke-dashoffset: 0; } }
+
+    .pcb-part {
+      opacity: 0;
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: snapPart 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .pcb-part.p1 { animation-delay: 1.05s; --tx: -85px; --ty: -90px; }
+    .pcb-part.p2 { animation-delay: 1.25s; --tx: 90px; --ty: -85px; }
+    .pcb-part.p3 { animation-delay: 1.45s; --tx: -90px; --ty: 85px; }
+    .pcb-part.p4 { animation-delay: 1.65s; --tx: 90px; --ty: 85px; }
+    .pcb-part.p5 { animation-delay: 1.85s; --tx: 0px; --ty: -110px; }
+    .pcb-part.p6 { animation-delay: 2.0s; --tx: 0px; --ty: 90px; }
+
+    @keyframes snapPart {
+      0% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(1.45); }
+      75% { opacity: 1; transform: translate(0, 0) scale(0.96); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+
+    .solder-ring {
+      opacity: 0;
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: sparkRing 0.55s ease-out forwards;
+    }
+    .solder-ring.r1 { animation-delay: 1.5s; }
+    .solder-ring.r2 { animation-delay: 1.7s; }
+    .solder-ring.r3 { animation-delay: 1.9s; }
+    .solder-ring.r4 { animation-delay: 2.1s; }
+    .solder-ring.r5 { animation-delay: 2.3s; }
+    @keyframes sparkRing {
+      0% { opacity: 0.95; transform: scale(0.3); stroke-width: 3; }
+      100% { opacity: 0; transform: scale(2.4); stroke-width: 0.5; }
+    }
+
+    .boot-title-wrap {
+      text-align: center;
+      margin-top: 14px;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: fadeUp 0.6s ease 2.15s forwards;
+    }
+    .boot-title {
+      font-size: clamp(2rem, 5vw, 3.1rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      background: linear-gradient(90deg, #fff 5%, var(--emerald-bright) 50%, var(--cyan-bright) 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .boot-team {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      letter-spacing: 0.22em;
+      color: var(--cyan-bright);
+      margin-top: 4px;
+    }
+    .boot-bar {
+      width: 240px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 14px auto 0;
+    }
+    .boot-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--emerald), var(--cyan));
+      animation: bootFill 3.1s var(--spring) forwards;
+    }
+    @keyframes bootFill { to { width: 100%; } }
+    @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+
+    /* ==========================================================================
+       HEADER & MOBILE BOTTOM NAV
+       ========================================================================== */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(4, 8, 12, 0.84);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-glass);
+    }
+    .header-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand-btn { display: flex; align-items: center; gap: 10px; text-align: left; }
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--emerald-dim), var(--cyan-dim));
+      border: 1px solid var(--emerald-border);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.22);
+    }
+    .brand-name { font-size: 1.08rem; font-weight: 900; letter-spacing: 0.02em; line-height: 1.1; }
+    .brand-sub { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.14em; color: var(--emerald-bright); text-transform: uppercase; }
+
+    .nav-pill-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 99px;
+      background: rgba(10, 18, 26, 0.72);
+      border: 1px solid var(--border-glass);
+    }
+    .nav-btn {
+      padding: 7px 13px;
+      border-radius: 99px;
+      font-size: 0.81rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      transition: 0.22s var(--spring);
+      white-space: nowrap;
+    }
+    .nav-btn:hover { color: var(--text-main); background: rgba(255, 255, 255, 0.05); }
+    .nav-btn.active {
+      color: #02140d;
+      background: linear-gradient(135deg, var(--emerald-bright), var(--cyan-bright));
+      font-weight: 800;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+    }
+
+    .header-right { display: flex; align-items: center; gap: 8px; }
+    .sim-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 99px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--cyan-bright);
+      background: var(--cyan-dim);
+      border: 1px solid var(--cyan-border);
+      white-space: nowrap;
+    }
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald-bright);
+      box-shadow: 0 0 8px var(--emerald-bright);
+      animation: blink 1.8s infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+    .mobile-bottom-nav {
+      display: none;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 150;
+      background: rgba(5, 10, 16, 0.95);
+      backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border-glass);
+      padding: 8px 6px;
+      justify-content: space-around;
+    }
+    .mnav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      padding: 5px 8px;
+      border-radius: 10px;
+    }
+    .mnav-btn.active { color: var(--emerald-bright); background: var(--emerald-dim); }
+
+    /* ==========================================================================
+       SHARED GLASSMORPHIC UI
+       ========================================================================== */
+    .container { position: relative; z-index: 1; max-width: 1320px; margin: 0 auto; padding: 24px 18px 48px; }
+    .view-section { display: none; animation: viewSpring 0.34s var(--spring); }
+    .view-section.active { display: block; }
+    @keyframes viewSpring {
+      from { opacity: 0; transform: translateY(12px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .glass {
+      background: var(--bg-glass);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-glass);
+      border-top-color: var(--border-spec);
+      border-radius: var(--r-lg);
+      box-shadow: 0 14px 40px -12px rgba(0, 0, 0, 0.78);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn {
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 18px;
+      border-radius: var(--r-md);
+      font-size: 0.84rem;
+      font-weight: 700;
+      transition: transform 0.18s var(--spring), box-shadow 0.2s, border-color 0.2s;
+      white-space: nowrap;
+      min-height: 40px;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--emerald-bright), var(--cyan-bright));
+      color: #02140d;
+      box-shadow: 0 4px 20px rgba(16, 185, 129, 0.28);
+    }
+    .btn-primary:hover { box-shadow: 0 0 26px rgba(6, 182, 212, 0.45); transform: translateY(-2px); }
+    .btn-glass { background: rgba(12, 22, 32, 0.8); border: 1px solid var(--border-glass); color: var(--text-main); }
+    .btn-glass:hover { border-color: var(--cyan-border); background: rgba(16, 30, 44, 0.92); }
+    .btn-google {
+      background: #ffffff;
+      color: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-weight: 700;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .btn-google:hover { background: #f8fafc; transform: translateY(-1px); }
+    .btn-danger { background: var(--rose-dim); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af; }
+    .btn-danger:hover { background: rgba(244, 63, 94, 0.26); }
+    .btn-sm { padding: 6px 12px; font-size: 0.76rem; min-height: 32px; border-radius: var(--r-sm); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .b-emerald { background: var(--emerald-dim); color: var(--emerald-bright); border: 1px solid var(--emerald-border); }
+    .b-cyan { background: var(--cyan-dim); color: var(--cyan-bright); border: 1px solid var(--cyan-border); }
+    .b-amber { background: var(--amber-dim); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .b-rose { background: var(--rose-dim); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.38); }
+    .b-slate { background: rgba(255, 255, 255, 0.06); color: var(--text-sub); border: 1px solid var(--border-glass); }
+
+    .input, .select, .textarea {
+      width: 100%;
+      background: rgba(3, 8, 13, 0.84);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--r-sm);
+      padding: 10px 12px;
+      font-size: 0.86rem;
+      color: var(--text-main);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--emerald-bright);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+    }
+    .select option { background: #070e15; color: var(--text-main); }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      color: var(--text-sub);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .sec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .sec-head h2 { font-size: clamp(1.35rem, 2.8vw, 1.85rem); font-weight: 900; letter-spacing: -0.02em; }
+
+    /* ==========================================================================
+       HERO & 3D POPPING HARDWARE STAGE
+       ========================================================================== */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.08fr;
+      gap: 28px;
+      align-items: center;
+      padding: 10px 0 34px;
+    }
+    .team-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 99px;
+      background: var(--emerald-dim);
+      border: 1px solid var(--emerald-border);
+      color: var(--emerald-bright);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+    }
+    .hero-h1 {
+      font-size: clamp(2.1rem, 4.8vw, 3.55rem);
+      font-weight: 900;
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+      margin-bottom: 14px;
+    }
+    .hero-h1 span {
+      background: linear-gradient(90deg, var(--emerald-bright), var(--cyan-bright));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero-sub { color: var(--text-sub); font-size: 0.96rem; max-width: 460px; margin-bottom: 22px; }
+    .hero-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .hw-stage {
+      position: relative;
+      height: 415px;
+      border-radius: 24px;
+      background: radial-gradient(circle at 50% 50%, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.05) 55%, rgba(4, 8, 12, 0.88) 85%);
+      border: 1px solid var(--border-glass);
+      border-top-color: var(--emerald-border);
+      overflow: hidden;
+      perspective: 900px;
+      touch-action: manipulation;
+    }
+    .hw-tethers {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.45;
+    }
+    .hw-core {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 108px;
+      height: 108px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.25), rgba(6, 182, 212, 0.06) 70%);
+      border: 1.5px solid var(--emerald-border);
+      box-shadow: 0 0 40px rgba(16, 185, 129, 0.25), inset 0 0 22px rgba(6, 182, 212, 0.22);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .hw-core-ring {
+      position: absolute;
+      inset: -18px;
+      border-radius: 50%;
+      border: 1px dashed rgba(34, 211, 238, 0.45);
+      animation: spinSlow 18s linear infinite;
+    }
+    @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+    .hw-node {
+      position: absolute;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(8, 15, 23, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-spec);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      z-index: 4;
+      transition: transform 0.26s var(--spring), border-color 0.2s, box-shadow 0.25s;
+      animation: floatBob 5s ease-in-out infinite;
+      user-select: none;
+    }
+    .hw-node:hover { border-color: var(--emerald-bright); box-shadow: 0 0 24px rgba(16, 185, 129, 0.35); z-index: 8; }
+    .hw-node.popped {
+      transform: scale(1.16) translateY(-6px) !important;
+      border-color: var(--cyan-bright);
+      box-shadow: 0 0 32px rgba(6, 182, 212, 0.55);
+      z-index: 10;
+    }
+    .hw-node strong { display: block; font-size: 0.74rem; font-family: var(--font-mono); color: var(--text-main); }
+    .hw-node span { display: block; font-size: 0.63rem; color: var(--emerald-bright); font-family: var(--font-mono); }
+    @keyframes floatBob { 0%, 100% { margin-top: 0; } 50% { margin-top: -10px; } }
+
+    .hw-inspect-bar {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 7px 14px;
+      border-radius: 99px;
+      background: rgba(4, 9, 15, 0.94);
+      border: 1px solid var(--cyan-border);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--cyan-bright);
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: 94%;
+      box-shadow: 0 0 20px rgba(6, 182, 212, 0.25);
+    }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 30px; }
+    .kpi-box { padding: 18px; }
+    .kpi-lbl { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.08em; }
+    .kpi-num { font-family: var(--font-mono); font-size: 1.7rem; font-weight: 900; margin-top: 4px; }
+    .kpi-num.em { color: var(--emerald-bright); }
+    .kpi-num.cy { color: var(--cyan-bright); }
+
+    /* ==========================================================================
+       CATALOG & 3D TILT CARDS
+       ========================================================================== */
+    .filter-panel { padding: 16px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .filter-row { display: grid; grid-template-columns: 1.6fr 0.7fr 0.7fr auto; gap: 10px; align-items: center; }
+    .cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cat-pill {
+      padding: 6px 12px;
+      border-radius: 99px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-sub);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-glass);
+      transition: 0.2s;
+    }
+    .cat-pill.active, .cat-pill:hover { color: var(--emerald-bright); background: var(--emerald-dim); border-color: var(--emerald-border); }
+
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(285px, 1fr)); gap: 16px; }
+    .comp-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transform-style: preserve-3d;
+      transition: transform 0.16s ease-out, border-color 0.2s, box-shadow 0.2s;
+    }
+    .comp-card:hover { border-color: var(--emerald-border); box-shadow: 0 18px 42px -10px rgba(16, 185, 129, 0.22); }
+    .card-glare {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(34, 211, 238, 0.18), transparent 60%);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .comp-card:hover .card-glare { opacity: 1; }
+
+    .comp-top { display: flex; gap: 12px; align-items: flex-start; }
+    .comp-svg-box {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(6, 182, 212, 0.08));
+      border: 1px solid var(--border-glass);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .comp-name { font-size: 0.96rem; font-weight: 800; line-height: 1.25; margin-bottom: 5px; }
+    .comp-spec { font-size: 0.78rem; color: var(--text-sub); line-height: 1.4; min-height: 32px; }
+    .comp-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: rgba(3, 8, 13, 0.65);
+      border: 1px solid var(--border-glass);
+      font-family: var(--font-mono);
+    }
+    .comp-metrics span { display: block; font-size: 0.62rem; color: var(--text-dim); text-transform: uppercase; }
+    .comp-metrics strong { font-size: 0.82rem; }
+    .comp-foot {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-glass);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* ==========================================================================
+       PROJECT MATCHER, DASHBOARD & ADMIN
+       ========================================================================== */
+    .matcher-grid { display: grid; grid-template-columns: 1fr 360px; gap: 20px; align-items: start; }
+    .proj-card { padding: 18px; margin-bottom: 16px; transform-style: preserve-3d; transition: transform 0.16s ease-out; }
+    .prog-track { width: 100%; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin: 10px 0 14px; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--emerald-bright), var(--cyan-bright)); transition: width 0.45s var(--spring); }
+    .bom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: rgba(3, 8, 13, 0.62);
+      border: 1px solid var(--border-glass);
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-glass);
+    }
+    .tab-btn { padding: 7px 13px; border-radius: var(--r-sm); font-size: 0.79rem; font-weight: 700; color: var(--text-sub); transition: 0.2s; }
+    .tab-btn.active { background: var(--emerald-dim); color: var(--emerald-bright); border: 1px solid var(--emerald-border); }
+
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border-glass); }
+    th { font-family: var(--font-mono); font-size: 0.67rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; }
+
+    .code-chip {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--cyan-dim);
+      border: 1px dashed var(--cyan-bright);
+      color: var(--cyan-bright);
+    }
+    .analytics-row { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 16px; margin-bottom: 20px; }
+    .bar-item { display: grid; grid-template-columns: 95px 1fr 38px; gap: 10px; align-items: center; margin-bottom: 10px; font-size: 0.78rem; }
+
+    /* ==========================================================================
+       SECURITY MODAL, GOOGLE ACCOUNT CHOOSER & TOASTS
+       ========================================================================== */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 600;
+      background: rgba(2, 6, 10, 0.84);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 490px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 22px;
+      background: #071018;
+      border: 1px solid var(--emerald-border);
+      border-radius: var(--r-lg);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.88);
+    }
+
+    .sim-banner {
+      padding: 9px 12px;
+      border-radius: var(--r-sm);
+      background: var(--cyan-dim);
+      border: 1px solid var(--cyan-border);
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--cyan-bright);
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .divider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-dim);
+    }
+    .divider-row::before, .divider-row::after { content: ""; flex: 1; height: 1px; background: var(--border-glass); }
+
+    .g-account-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--r-md);
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-glass);
+      text-align: left;
+      transition: 0.2s;
+      margin-bottom: 8px;
+    }
+    .g-account-item:hover { border-color: var(--cyan-border); background: rgba(15, 28, 42, 0.92); transform: translateX(3px); }
+    .g-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.82rem;
+      color: #02140d;
+      flex-shrink: 0;
+    }
+
+    .strength-bar { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 4px; }
+    .strength-fill { height: 100%; width: 0%; transition: width 0.25s, background 0.25s; }
+    .form-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    #toast-wrap {
+      position: fixed;
+      bottom: 84px;
+      right: 18px;
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      padding: 11px 14px;
+      border-radius: var(--r-md);
+      background: rgba(7, 15, 23, 0.97);
+      border: 1px solid var(--emerald-border);
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+      animation: viewSpring 0.25s var(--spring);
+    }
+    .toast.err { border-color: var(--rose); }
+    .toast.otp { border-color: var(--cyan-bright); background: rgba(6, 22, 34, 0.98); font-family: var(--font-mono); }
+
+    /* Global Electric Touch/Click Ripple */
+    .touch-ripple {
+      position: fixed;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--cyan-bright);
+      box-shadow: 0 0 14px var(--emerald-bright);
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%, -50%) scale(0.3);
+      animation: rippleOut 0.48s ease-out forwards;
+    }
+    @keyframes rippleOut { to { transform: translate(-50%, -50%) scale(3.5); opacity: 0; } }
+
+    .app-footer {
+      position: relative;
+      z-index: 1;
+      border-top: 1px solid var(--border-glass);
+      background: rgba(4, 8, 12, 0.86);
+      padding: 18px;
+    }
+    .footer-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.76rem;
+      color: var(--text-sub);
+    }
+
+    @media (max-width: 980px) {
+      .hero-grid, .matcher-grid, .analytics-row { grid-template-columns: 1fr; }
+      .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+      .filter-row { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 760px) {
+      .nav-pill-bar, .sim-chip.desk { display: none; }
+      .mobile-bottom-nav { display: flex; }
+      .form-2col, .filter-row { grid-template-columns: 1fr; }
+      .hw-stage { height: 355px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Animated PCB Trace & Data-Packet Grid -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- ========================================================================
+       1. CINEMATIC PCB ASSEMBLY LAUNCH ANIMATION
+       ======================================================================== -->
+  <div id="boot-screen" role="dialog" aria-label="ReCircuit PCB Boot Sequence">
+    <button class="boot-skip" id="btn-skip-boot" type="button">Skip Intro</button>
+    <div class="pcb-stage">
+      <svg class="pcb-svg" viewBox="0 0 720 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="neonTrace" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#10b981" />
+            <stop offset="100%" stop-color="#22d3ee" />
+          </linearGradient>
+          <filter id="glowPCB" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3" result="b" />
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+
+        <!-- Matte-Black/Emerald FR-4 PCB Substrate -->
+        <rect x="30" y="20" width="660" height="280" rx="18" fill="#07141c" stroke="#10b981" stroke-opacity="0.5" stroke-width="1.8" />
+        <rect x="42" y="32" width="636" height="256" rx="12" fill="none" stroke="#06b6d4" stroke-opacity="0.18" stroke-dasharray="6 6" />
+        <circle cx="52" cy="42" r="7" fill="#04080c" stroke="#fbbf24" stroke-width="2.5" />
+        <circle cx="668" cy="42" r="7" fill="#04080c" stroke="#fbbf24" stroke-width="2.5" />
+        <circle cx="52" cy="278" r="7" fill="#04080c" stroke="#fbbf24" stroke-width="2.5" />
+        <circle cx="668" cy="278" r="7" fill="#04080c" stroke="#fbbf24" stroke-width="2.5" />
+
+        <!-- Laser Scanline -->
+        <rect class="pcb-scanline" x="30" y="20" width="660" height="4" fill="#22d3ee" filter="url(#glowPCB)" />
+
+        <!-- Copper Trace Routing -->
+        <path class="pcb-trace" d="M180 120 H270 L300 150 H360" stroke="url(#neonTrace)" stroke-width="2.5" filter="url(#glowPCB)" />
+        <path class="pcb-trace t2" d="M180 215 H265 L295 185 H360" stroke="#22d3ee" stroke-width="2.5" filter="url(#glowPCB)" />
+        <path class="pcb-trace t2" d="M410 150 H485 L515 115 H555" stroke="#10b981" stroke-width="2.5" filter="url(#glowPCB)" />
+        <path class="pcb-trace t3" d="M410 185 H485 L515 220 H555" stroke="url(#neonTrace)" stroke-width="2.5" filter="url(#glowPCB)" />
+        <path class="pcb-trace t3" d="M360 110 V65 H455" stroke="#06b6d4" stroke-width="2" />
+
+        <!-- 3D Flying Components -->
+        <g class="pcb-part p1">
+          <rect x="64" y="68" width="120" height="92" rx="10" fill="#0c1b26" stroke="#10b981" stroke-width="1.6" />
+          <rect x="82" y="82" width="84" height="44" rx="5" fill="#182b3a" stroke="#94a3b8" stroke-width="1.2" />
+          <text x="124" y="108" fill="#f1f5f9" font-family="monospace" font-size="11" font-weight="800" text-anchor="middle">ESP32-WROOM</text>
+          <rect x="74" y="144" width="100" height="6" rx="2" fill="#fbbf24" opacity="0.85" />
+        </g>
+
+        <g class="pcb-part p2">
+          <rect x="548" y="62" width="110" height="96" rx="10" fill="#0b1929" stroke="#22d3ee" stroke-width="1.6" />
+          <circle cx="603" cy="102" r="24" stroke="#22d3ee" stroke-width="1.5" />
+          <circle cx="603" cy="102" r="14" stroke="#10b981" stroke-width="1.5" />
+          <text x="603" y="144" fill="#f1f5f9" font-family="monospace" font-size="10" font-weight="700" text-anchor="middle">RFID-RC522</text>
+        </g>
+
+        <g class="pcb-part p3">
+          <rect x="64" y="182" width="120" height="74" rx="10" fill="#0c1b26" stroke="#22d3ee" stroke-width="1.5" />
+          <circle cx="100" cy="215" r="16" fill="#132533" stroke="#22d3ee" stroke-width="1.8" />
+          <circle cx="148" cy="215" r="16" fill="#132533" stroke="#22d3ee" stroke-width="1.8" />
+          <text x="124" y="246" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="middle">HC-SR04</text>
+        </g>
+
+        <g class="pcb-part p4">
+          <rect x="548" y="180" width="110" height="76" rx="10" fill="#0c1b26" stroke="#10b981" stroke-width="1.5" />
+          <rect x="564" y="196" width="46" height="32" rx="4" fill="#132938" stroke="#10b981" stroke-width="1.2" />
+          <circle cx="628" cy="212" r="11" stroke="#22d3ee" stroke-width="1.8" />
+          <text x="603" y="246" fill="#94a3b8" font-family="monospace" font-size="9" text-anchor="middle">SG90 SERVO</text>
+        </g>
+
+        <g class="pcb-part p5">
+          <rect x="330" y="122" width="84" height="84" rx="14" fill="#081620" stroke="url(#neonTrace)" stroke-width="2.2" />
+          <circle cx="372" cy="164" r="22" stroke="#10b981" stroke-width="1.6" stroke-dasharray="6 4" />
+          <circle cx="372" cy="164" r="6" fill="#22d3ee" />
+          <text x="372" y="112" fill="#34d399" font-family="monospace" font-size="9" font-weight="700" text-anchor="middle">RECIRCUIT CORE</text>
+        </g>
+
+        <g class="pcb-part p6">
+          <rect x="320" y="232" width="104" height="36" rx="6" fill="#0d2233" stroke="#22d3ee" stroke-width="1.3" />
+          <text x="372" y="254" fill="#22d3ee" font-family="monospace" font-size="9.5" font-weight="700" text-anchor="middle">5V OPTO RELAY</text>
+        </g>
+
+        <!-- Solder Spark Ripples -->
+        <circle class="solder-ring r1" cx="124" cy="114" r="22" stroke="#10b981" fill="none" />
+        <circle class="solder-ring r2" cx="603" cy="110" r="22" stroke="#22d3ee" fill="none" />
+        <circle class="solder-ring r3" cx="124" cy="219" r="20" stroke="#22d3ee" fill="none" />
+        <circle class="solder-ring r4" cx="603" cy="218" r="20" stroke="#10b981" fill="none" />
+        <circle class="solder-ring r5" cx="372" cy="164" r="28" stroke="#34d399" fill="none" />
+      </svg>
+    </div>
+
+    <div class="boot-title-wrap">
+      <div class="boot-title">RECIRCUIT</div>
+      <div class="boot-team">TEAM DEEP THINKERS // SECOND CIRCUIT OS</div>
+      <div class="boot-bar"><div class="boot-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       HEADER
+       ======================================================================== -->
+  <header class="app-header">
+    <div class="header-inner">
+      <button class="brand-btn" data-nav="home" type="button">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M4.5 12a7.5 7.5 0 1 1 12.8 5.3" stroke="#34d399" stroke-width="2.3" stroke-linecap="round"/>
+            <path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3" stroke="#22d3ee" stroke-width="2.3" stroke-linecap="round"/>
+            <circle cx="12" cy="12" r="2.5" fill="#34d399"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">ReCircuit</div>
+          <div class="brand-sub">TEAM DEEP THINKERS</div>
+        </div>
+      </button>
+
+      <nav class="nav-pill-bar" id="desktop-nav">
+        <button class="nav-btn active" data-nav="home" type="button">Home</button>
+        <button class="nav-btn" data-nav="catalog" type="button">Catalog</button>
+        <button class="nav-btn" data-nav="matcher" type="button">Matcher</button>
+        <button class="nav-btn" data-nav="list" type="button">List Part</button>
+        <button class="nav-btn" data-nav="dashboard" type="button">Dashboard</button>
+        <button class="nav-btn" data-nav="admin" id="nav-admin-btn" style="display:none;" type="button">Admin Sec</button>
+      </nav>
+
+      <div class="header-right">
+        <span class="sim-chip desk"><span class="pulse-dot"></span>LOCAL DEMO SIM</span>
+        <div id="auth-slot"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" id="mobile-nav">
+    <button class="mnav-btn active" data-nav="home" type="button">Home</button>
+    <button class="mnav-btn" data-nav="catalog" type="button">Catalog</button>
+    <button class="mnav-btn" data-nav="matcher" type="button">Matcher</button>
+    <button class="mnav-btn" data-nav="list" type="button">List</button>
+    <button class="mnav-btn" data-nav="dashboard" type="button">Dash</button>
+    <button class="mnav-btn" data-nav="admin" id="mnav-admin-btn" style="display:none;" type="button">Admin</button>
+  </nav>
+
+  <!-- ========================================================================
+       MAIN VIEWS
+       ======================================================================== -->
+  <main class="container">
+
+    <!-- ==================== VIEW: HOME ==================== -->
+    <section id="view-home" class="view-section active">
+      <div class="hero-grid">
+        <div>
+          <div class="team-tag"><span class="pulse-dot"></span>TEAM DEEP THINKERS // CAMPUS CIRCULAR GRID</div>
+          <h1 class="hero-h1">Give every component a <span>second circuit.</span></h1>
+          <p class="hero-sub">Lend, borrow, donate &amp; auto-match campus electronics. Zero e-waste. Zero duplicate spend.</p>
+          <div class="hero-btns">
+            <button class="btn btn-primary" data-nav="catalog" type="button">Explore Catalog</button>
+            <button class="btn btn-glass" data-nav="matcher" type="button">Project Matcher</button>
+            <button class="btn btn-glass" data-nav="list" type="button">+ List Part</button>
+          </div>
+        </div>
+
+        <!-- 3D Popping Hero Component Stage -->
+        <div class="hw-stage" id="hw-stage">
+          <svg class="hw-tethers" viewBox="0 0 600 415" preserveAspectRatio="none">
+            <line x1="300" y1="207" x2="110" y2="90" stroke="#10b981" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <line x1="300" y1="207" x2="490" y2="85" stroke="#06b6d4" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <line x1="300" y1="207" x2="90" y2="210" stroke="#06b6d4" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <line x1="300" y1="207" x2="510" y2="215" stroke="#10b981" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <line x1="300" y1="207" x2="125" y2="325" stroke="#10b981" stroke-width="1.2" stroke-dasharray="4 4"/>
+            <line x1="300" y1="207" x2="475" y2="325" stroke="#06b6d4" stroke-width="1.2" stroke-dasharray="4 4"/>
+          </svg>
+
+          <div class="hw-core">
+            <div class="hw-core-ring"></div>
+            <strong style="font-family:var(--font-mono); font-size:0.74rem; color:var(--emerald-bright);">CORE</strong>
+            <span style="font-family:var(--font-mono); font-size:0.58rem; color:var(--cyan-bright);">LIVE GRID</span>
+          </div>
+
+          <div class="hw-node" style="top:13%; left:6%; animation-delay:0s;" data-cid="c1" data-spec="ESP32-WROOM-32 DevKit · Wi-Fi+BLE · ₹480">
+            <div id="hero-svg-1"></div>
+            <div><strong>ESP32</strong><span>MCU</span></div>
+          </div>
+
+          <div class="hw-node" style="top:10%; right:7%; animation-delay:-1.2s;" data-cid="c3" data-spec="RFID-RC522 Reader Kit · 13.56MHz · ₹240">
+            <div id="hero-svg-2"></div>
+            <div><strong>RC522</strong><span>COMMS</span></div>
+          </div>
+
+          <div class="hw-node" style="top:44%; left:3%; animation-delay:-2.1s;" data-cid="c2" data-spec="Arduino Uno R3 · ATmega328P · ₹650">
+            <div id="hero-svg-3"></div>
+            <div><strong>UNO R3</strong><span>MCU</span></div>
+          </div>
+
+          <div class="hw-node" style="top:45%; right:4%; animation-delay:-0.8s;" data-cid="c4" data-spec="24GHz mmWave Radar C4001 · Presence · ₹1450">
+            <div id="hero-svg-4"></div>
+            <div><strong>mmWAVE</strong><span>SENSOR</span></div>
+          </div>
+
+          <div class="hw-node" style="bottom:18%; left:9%; animation-delay:-1.7s;" data-cid="c6" data-spec="SG90 Micro Servo · 9g 180° · ₹160">
+            <div id="hero-svg-5"></div>
+            <div><strong>SG90</strong><span>ACTUATOR</span></div>
+          </div>
+
+          <div class="hw-node" style="bottom:18%; right:9%; animation-delay:-2.7s;" data-cid="c7" data-spec="4-Ch 5V Opto Relay · 10A Load · ₹280">
+            <div id="hero-svg-6"></div>
+            <div><strong>RELAY</strong><span>POWER</span></div>
+          </div>
+
+          <div class="hw-inspect-bar">
+            <span id="hw-spec-text">Tap any module to inspect &amp; request</span>
+            <button class="btn btn-primary btn-sm" id="hw-quick-req" style="display:none; min-height:26px; padding:3px 10px;" type="button">Request</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live KPI Strip -->
+      <div class="kpi-strip" id="home-kpis"></div>
+
+      <!-- Featured Grid -->
+      <div class="sec-head">
+        <h2>Ready for Pickup</h2>
+        <button class="btn btn-glass btn-sm" data-nav="catalog" type="button">Full Catalog</button>
+      </div>
+      <div class="cards-grid" id="home-featured"></div>
+    </section>
+
+    <!-- ==================== VIEW: CATALOG ==================== -->
+    <section id="view-catalog" class="view-section">
+      <div class="sec-head">
+        <h2>Campus Component Catalog</h2>
+        <button class="btn btn-primary btn-sm" data-nav="list" type="button">+ List Component</button>
+      </div>
+
+      <div class="glass filter-panel">
+        <div class="filter-row">
+          <input id="cat-search" class="input" type="search" placeholder="Search ESP32, mmWave, LoRa, lab..." />
+          <select id="cat-cond" class="select">
+            <option value="All">Condition: All</option>
+            <option value="Mint">Mint</option>
+            <option value="Good">Good</option>
+            <option value="Lab-Tested">Lab-Tested</option>
+          </select>
+          <select id="cat-sort" class="select">
+            <option value="newest">Sort: Newest</option>
+            <option value="value">Sort: Value (₹)</option>
+            <option value="qty">Sort: Stock Qty</option>
+          </select>
+          <label style="display:flex; align-items:center; gap:7px; font-size:0.78rem; color:var(--text-sub); cursor:pointer;">
+            <input id="cat-avail" type="checkbox" style="accent-color:var(--emerald); width:16px; height:16px;" />
+            Available Only
+          </label>
+        </div>
+
+        <div class="cat-pills" id="cat-pills">
+          <button class="cat-pill active" data-cat="All" type="button">All</button>
+          <button class="cat-pill" data-cat="MCU" type="button">MCU</button>
+          <button class="cat-pill" data-cat="Sensor" type="button">Sensor</button>
+          <button class="cat-pill" data-cat="Actuator" type="button">Actuator</button>
+          <button class="cat-pill" data-cat="Comms" type="button">Comms</button>
+          <button class="cat-pill" data-cat="Display" type="button">Display</button>
+          <button class="cat-pill" data-cat="Power" type="button">Power</button>
+        </div>
+      </div>
+
+      <div class="cards-grid" id="catalog-grid"></div>
+    </section>
+
+    <!-- ==================== VIEW: PROJECT MATCHER ==================== -->
+    <section id="view-matcher" class="view-section">
+      <div class="sec-head">
+        <h2>Automatic Project Matcher</h2>
+      </div>
+      <div class="matcher-grid">
+        <div id="matcher-list"></div>
+
+        <aside class="glass" style="padding:18px;">
+          <h3 style="font-size:1rem; margin-bottom:12px;">Custom BOM Builder</h3>
+          <form id="bom-form" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="field">
+              <label>Project Title</label>
+              <input id="bom-title" class="input" type="text" placeholder="e.g., Smart Hostel Lock" required />
+            </div>
+            <div class="field">
+              <label>Add Required Part</label>
+              <div style="display:flex; gap:6px;">
+                <input id="bom-kw" class="input" type="text" placeholder="ESP32, Relay, OLED..." />
+                <input id="bom-qty" class="input" type="number" min="1" max="10" value="1" style="width:66px;" />
+                <button class="btn btn-glass btn-sm" id="btn-bom-add" type="button">Add</button>
+              </div>
+            </div>
+            <div id="bom-draft"></div>
+            <button class="btn btn-primary" type="submit">Match Live Campus Stock</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: LIST PART ==================== -->
+    <section id="view-list" class="view-section">
+      <div class="sec-head" style="max-width:740px; margin:0 auto 18px;">
+        <h2>List / Donate Component</h2>
+      </div>
+      <div class="glass" style="max-width:740px; margin:0 auto; padding:22px;">
+        <form id="list-form" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="form-2col">
+            <div class="field"><label>Component Name</label><input id="lf-name" class="input" required placeholder="ESP32-S3 DevKit" /></div>
+            <div class="field">
+              <label>Category</label>
+              <select id="lf-cat" class="select">
+                <option value="MCU">MCU</option>
+                <option value="Sensor">Sensor</option>
+                <option value="Actuator">Actuator</option>
+                <option value="Comms">Comms</option>
+                <option value="Display">Display</option>
+                <option value="Power">Power</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-2col">
+            <div class="field">
+              <label>Mode</label>
+              <select id="lf-mode" class="select">
+                <option value="Lend">Lend</option>
+                <option value="Donate">Donate</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Condition</label>
+              <select id="lf-cond" class="select">
+                <option value="Mint">Mint</option>
+                <option value="Good">Good</option>
+                <option value="Lab-Tested">Lab-Tested</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-2col">
+            <div class="field"><label>Quantity</label><input id="lf-qty" class="input" type="number" min="1" max="50" value="1" required /></div>
+            <div class="field"><label>Est. Value (₹ INR)</label><input id="lf-val" class="input" type="number" min="10" max="50000" value="350" required /></div>
+          </div>
+          <div class="field"><label>Pickup Zone</label><input id="lf-loc" class="input" required placeholder="ECE Embedded Lab 204" /></div>
+          <div class="field"><label>Specs</label><input id="lf-spec" class="input" required placeholder="3.3V logic, USB-C, tested headers" /></div>
+          <button class="btn btn-primary" type="submit">Publish to Live Grid</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: STUDENT DASHBOARD ==================== -->
+    <section id="view-dashboard" class="view-section">
+      <div class="sec-head">
+        <h2>Student Dashboard</h2>
+        <button class="btn btn-primary btn-sm" data-nav="catalog" type="button">Borrow More</button>
+      </div>
+      <div id="dash-root"></div>
+    </section>
+
+    <!-- ==================== VIEW: ADMIN SECURITY COMMAND CENTER ==================== -->
+    <section id="view-admin" class="view-section">
+      <div class="sec-head">
+        <h2>Admin Security Command Center</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-glass btn-sm" id="btn-export-log" type="button">Export Audit JSON</button>
+          <button class="btn btn-danger btn-sm" id="btn-admin-reset" type="button">Reset Demo DB</button>
+        </div>
+      </div>
+      <div id="admin-root"></div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================
+       FOOTER
+       ======================================================================== -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div><strong>ReCircuit</strong> // <strong>TEAM DEEP THINKERS</strong> — <span class="badge b-cyan">LOCAL DEMO SIM</span></div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-glass btn-sm" id="btn-replay-boot" type="button">Replay Intro</button>
+        <button class="btn btn-danger btn-sm" id="btn-footer-reset" type="button">Reset Data</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       SECURITY PORTAL MODAL (GOOGLE OAUTH SIM / CAMPUS ACCOUNT / ADMIN EMAIL)
+       ======================================================================== -->
+  <div class="modal-bg" id="modal-sec" role="dialog" aria-modal="true">
+    <div class="modal-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <strong style="font-size:1.05rem;">ReCircuit Security Portal</strong>
+        <button class="btn btn-glass btn-sm" data-close="modal-sec" type="button">Close</button>
+      </div>
+
+      <div class="sim-banner">
+        LOCAL DEMO SIM // TEAM DEEP THINKERS<br>
+        Google OAuth Sim · Salted SHA-256 · Specialized Admin Domain · 2FA
+      </div>
+
+      <div id="sec-lockout-box" style="display:none; padding:10px; border-radius:8px; background:var(--rose-dim); border:1px solid var(--rose); color:#fda4af; font-family:var(--font-mono); font-size:0.76rem; margin-bottom:12px;"></div>
+
+      <!-- STEP A: SIMULATED GOOGLE ACCOUNT CHOOSER -->
+      <div id="sec-google-panel" style="display:none;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+            <strong style="font-size:0.92rem;">Choose a Google Account</strong>
+          </div>
+          <span class="badge b-cyan">OAUTH SIM</span>
+        </div>
+
+        <div id="google-accounts-list"></div>
+
+        <div class="divider-row">OR USE ANOTHER GOOGLE ACCOUNT</div>
+        <form id="form-google-custom" style="display:flex; flex-direction:column; gap:9px;">
+          <div class="form-2col">
+            <input id="gc-name" class="input" placeholder="Full Name" required />
+            <select id="gc-dept" class="select">
+              <option value="ECE">ECE</option>
+              <option value="EEE">EEE</option>
+              <option value="CSE">CSE</option>
+              <option value="Robotics">Robotics</option>
+              <option value="Mech">Mech</option>
+            </select>
+          </div>
+          <input id="gc-email" class="input" type="email" placeholder="yourname@gmail.com" required />
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-glass" id="btn-google-back" type="button" style="flex:1;">Back</button>
+            <button class="btn btn-primary" type="submit" style="flex:2;">Continue with Google</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- STEP B: SIMULATED 2FA OTP VERIFICATION -->
+      <div id="sec-2fa-panel" style="display:none;">
+        <div class="sim-banner" id="sec-otp-sim-banner" style="background:var(--emerald-dim); border-color:var(--emerald-border); color:var(--emerald-bright);"></div>
+        <form id="form-2fa" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="field">
+            <label>Enter 6-Digit Campus 2FA OTP</label>
+            <input id="otp-input" class="input" type="text" maxlength="6" placeholder="000000" style="font-family:var(--font-mono); font-size:1.25rem; letter-spacing:0.25em; text-align:center;" required />
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-glass" id="btn-cancel-2fa" type="button" style="flex:1;">Back</button>
+            <button class="btn btn-primary" type="submit" style="flex:2;">Verify &amp; Issue Session</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- STEP C: MAIN AUTH TABS -->
+      <div id="sec-main-panel">
+        <div class="tabs">
+          <button class="tab-btn active" data-sec-tab="student" type="button">Student Login</button>
+          <button class="tab-btn" data-sec-tab="register" type="button">Register</button>
+          <button class="tab-btn" data-sec-tab="admin" type="button">Admin Login</button>
+        </div>
+
+        <!-- 1. Student Login -->
+        <div id="tab-stu-login">
+          <button class="btn btn-google" id="btn-open-google" type="button" style="width:100%;">
+            <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+            Continue with Google
+          </button>
+
+          <div class="divider-row">OR CAMPUS ACCOUNT</div>
+
+          <form id="form-stu-login" style="display:flex; flex-direction:column; gap:10px;">
+            <button class="btn btn-glass btn-sm" id="btn-fill-stu" type="button" style="justify-content:space-between;">
+              <span>Quick Demo Login (ECE-2026-042)</span>
+              <span style="color:var(--emerald-bright); font-family:var(--font-mono);">FILL</span>
+            </button>
+            <div class="field"><label>Campus Email or Roll No</label><input id="sl-id" class="input" placeholder="ECE-2026-042 or arjun.ece@gmail.com" required /></div>
+            <div class="field"><label>Password</label><input id="sl-pass" class="input" type="password" placeholder="••••••••" required /></div>
+            <button class="btn btn-primary" type="submit">Sign In to Campus Grid</button>
+          </form>
+        </div>
+
+        <!-- 2. Student Register -->
+        <form id="form-stu-reg" style="display:none; flex-direction:column; gap:10px;">
+          <div class="form-2col">
+            <div class="field"><label>Full Name</label><input id="sr-name" class="input" placeholder="Karthik R" required /></div>
+            <div class="field"><label>Roll No</label><input id="sr-roll" class="input" placeholder="ECE-2026-099" required /></div>
+          </div>
+          <div class="form-2col">
+            <div class="field">
+              <label>Department</label>
+              <select id="sr-dept" class="select">
+                <option value="ECE">ECE</option>
+                <option value="EEE">EEE</option>
+                <option value="CSE">CSE</option>
+                <option value="Robotics">Robotics</option>
+                <option value="Mech">Mech</option>
+              </select>
+            </div>
+            <div class="field"><label>Email</label><input id="sr-email" class="input" type="email" placeholder="karthik@campus.edu" required /></div>
+          </div>
+          <div class="field">
+            <label>Password <span id="pw-strength-lbl" style="color:var(--cyan-bright);"></span></label>
+            <input id="sr-pass" class="input" type="password" minlength="6" placeholder="Min 6 chars, upper + number + symbol" required />
+            <div class="strength-bar"><div class="strength-fill" id="pw-strength-fill"></div></div>
+          </div>
+          <button class="btn btn-primary" type="submit">Create Campus Account</button>
+          <button class="btn btn-glass btn-sm" id="btn-reg-google" type="button">Sign up with Google instead</button>
+        </form>
+
+        <!-- 3. Admin Login (Specialized Admin Email ID Enforced) -->
+        <form id="form-adm-login" style="display:none; flex-direction:column; gap:10px;">
+          <button class="btn btn-glass btn-sm" id="btn-fill-adm" type="button" style="justify-content:space-between; border-color:var(--cyan-border);">
+            <span>Expo Judge Admin Fill</span>
+            <span style="color:var(--cyan-bright); font-family:var(--font-mono);">FILL</span>
+          </button>
+          <div class="field">
+            <label>
+              <span>Specialized Admin Email ID</span>
+              <span id="adm-domain-ind" class="badge b-rose">DOMAIN REQUIRED</span>
+            </label>
+            <input id="al-email" class="input" type="email" placeholder="admin@recircuit.deepthinkers.edu" required />
+          </div>
+          <div class="field"><label>Master Passkey</label><input id="al-pass" class="input" type="password" placeholder="••••••••••••" required /></div>
+          <div id="adm-deny-box" style="display:none; padding:9px 11px; border-radius:8px; background:var(--rose-dim); border:1px solid var(--rose); color:#fda4af; font-family:var(--font-mono); font-size:0.72rem;"></div>
+          <button class="btn btn-primary" type="submit">Verify Admin Clearance</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Request / Claim Component Modal -->
+  <div class="modal-bg" id="modal-req" role="dialog" aria-modal="true">
+    <div class="modal-panel" id="modal-req-body"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-wrap"></div>
+
+  <!-- ========================================================================
+       APPLICATION LOGIC (PURE VANILLA JS)
+       ======================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      const DB_KEY = 'recircuit_dt_v3';
+      const SALT = 'DT_RECIRCUIT_2026_V3_SALT';
+      const ADMIN_DOMAIN = '@recircuit.deepthinkers.edu';
+
+      /* ----------------------------------------------------------------------
+         SHA-256 HASHING WITH DETERMINISTIC FILE:// FALLBACK
+         ---------------------------------------------------------------------- */
+      async function hashPass(plain) {
+        const str = SALT + ':' + plain;
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+          }
+        } catch (_) {}
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return 'fb_' + (h >>> 0).toString(16).padStart(8, '0');
+      }
+
+      /* ----------------------------------------------------------------------
+         CUSTOM INLINE SVG HARDWARE ILLUSTRATIONS
+         ---------------------------------------------------------------------- */
+      function hwSVG(cat, size = 30) {
+        const s = {
+          MCU: `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none"><rect x="7" y="7" width="18" height="18" rx="3" fill="#0d2230" stroke="#34d399" stroke-width="1.6"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="#163345" stroke="#22d3ee" stroke-width="1.2"/><path d="M11 3v4M16 3v4M21 3v4M11 25v4M16 25v4M21 25v4M3 11h4M3 16h4M3 21h4M25 11h4M25 16h4M25 21h4" stroke="#fbbf24" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+          Sensor: `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none"><rect x="3" y="8" width="26" height="16" rx="4" fill="#0d2230" stroke="#22d3ee" stroke-width="1.6"/><circle cx="10.5" cy="16" r="4.2" fill="#051018" stroke="#34d399" stroke-width="1.6"/><circle cx="21.5" cy="16" r="4.2" fill="#051018" stroke="#34d399" stroke-width="1.6"/></svg>`,
+          Actuator: `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none"><rect x="4" y="9" width="16" height="14" rx="2.5" fill="#0d2230" stroke="#34d399" stroke-width="1.6"/><circle cx="24" cy="16" r="4.5" fill="#163345" stroke="#22d3ee" stroke-width="1.6"/><path d="M24 11.5V6M24 26v-5.5" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+          Comms: `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none"><rect x="4" y="5" width="24" height="22" rx="4" fill="#0d2230" stroke="#22d3ee" stroke-width="1.6"/><circle cx="16" cy="16" r="2.2" fill="#34d399"/><path d="M11 11a7 7 0 0 1 10 0M11 21a7 7 0 0 0 10 0M8.5 8.5a10.5 10.5 0 0 1 15 0" stroke="#34d399" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+          Display: `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="26" height="20" rx="3" fill="#0d2230" stroke="#34d399" stroke-width="1.6"/><rect x="6" y="9" width="20" height="11" rx="1.5" fill="#04111a" stroke="#22d3ee" stroke-width="1.2"/><path d="M9 13h8M9 16.5h12" stroke="#34d399" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+          Power: `<svg width="${size}" height="${size}" viewBox="0 0 32 32" fill="none"><rect x="4" y="7" width="24" height="18" rx="3" fill="#0d2230" stroke="#22d3ee" stroke-width="1.6"/><path d="M17 10l-5 7h4l-1 5 5-7h-4l1-5z" fill="#34d399"/></svg>`
+        };
+        return s[cat] || s.MCU;
+      }
+
+      /* ----------------------------------------------------------------------
+         SEED DATABASE (12 COMPONENTS + GOOGLE/CAMPUS/ADMIN USERS + 4 BLUEPRINTS)
+         ---------------------------------------------------------------------- */
+      async function createSeedDB() {
+        const now = Date.now();
+        const day = 86400000;
+        const stuHash = await hashPass('student123');
+        const admHash = await hashPass('DeepThinkers@2026');
+
+        return {
+          security: {
+            student2FA: false,
+            strictAdminDomain: true,
+            authorizedAdminEmails: [
+              'admin@recircuit.deepthinkers.edu',
+              'security@recircuit.deepthinkers.edu'
+            ],
+            failedAttempts: 0,
+            lockoutUntil: 0
+          },
+          session: null,
+          users: [
+            { id: 'ECE-2026-042', email: 'arjun.ece@gmail.com', name: 'Arjun Verma', dept: 'ECE', role: 'STUDENT', provider: 'Google OAuth (Sim)', passHash: stuHash, status: 'VERIFIED', color: '#34d399' },
+            { id: 'ECE-2026-088', email: 'priya.vlsi@gmail.com', name: 'Priya Nair', dept: 'ECE', role: 'STUDENT', provider: 'Google OAuth (Sim)', passHash: stuHash, status: 'VERIFIED', color: '#22d3ee' },
+            { id: 'ROB-2025-019', email: 'rohan.robotics@gmail.com', name: 'Rohan Menon', dept: 'Robotics', role: 'STUDENT', provider: 'Google OAuth (Sim)', passHash: stuHash, status: 'VERIFIED', color: '#fbbf24' },
+            { id: 'ADMIN-DT-01', email: 'admin@recircuit.deepthinkers.edu', name: 'Deep Thinkers SecOps', dept: 'Admin', role: 'ADMIN', provider: 'Admin Clearance', passHash: admHash, status: 'VERIFIED', color: '#22d3ee' },
+            { id: 'ADMIN-DT-02', email: 'security@recircuit.deepthinkers.edu', name: 'Campus Cyber Lead', dept: 'Admin', role: 'ADMIN', provider: 'Admin Clearance', passHash: admHash, status: 'VERIFIED', color: '#34d399' }
+          ],
+          components: [
+            { id: 'c1', name: 'ESP32-WROOM-32 DevKit', cat: 'MCU', qty: 4, avail: 3, cond: 'Mint', mode: 'Lend', val: 480, grams: 32, owner: 'ECE-2026-042', loc: 'Embedded Lab 204', spec: 'Dual-Core 240MHz, Wi-Fi + BLE, CP2102', ts: now - 1 * day },
+            { id: 'c2', name: 'Arduino Uno R3', cat: 'MCU', qty: 3, avail: 3, cond: 'Lab-Tested', mode: 'Lend', val: 650, grams: 45, owner: 'ECE-2026-088', loc: 'Maker Bay 1', spec: 'ATmega328P DIP + USB-B cable', ts: now - 2 * day },
+            { id: 'c3', name: 'RFID-RC522 Reader Kit', cat: 'Comms', qty: 4, avail: 3, cond: 'Mint', mode: 'Lend', val: 240, grams: 24, owner: 'ECE-2026-042', loc: 'Embedded Lab 204', spec: '13.56MHz SPI reader + 2 tags', ts: now - 3 * day },
+            { id: 'c4', name: '24GHz mmWave Radar C4001', cat: 'Sensor', qty: 2, avail: 2, cond: 'Mint', mode: 'Lend', val: 1450, grams: 22, owner: 'ECE-2026-042', loc: 'RF & IoT Lab', spec: 'Human micro-motion presence UART', ts: now - 1 * day },
+            { id: 'c5', name: 'HC-SR04 Ultrasonic Sensor', cat: 'Sensor', qty: 5, avail: 4, cond: 'Good', mode: 'Donate', val: 120, grams: 12, owner: 'ROB-2025-019', loc: 'Robotics Cell B', spec: '2cm–400cm ranging, 5V TTL', ts: now - 4 * day },
+            { id: 'c6', name: 'SG90 Micro Servo', cat: 'Actuator', qty: 6, avail: 5, cond: 'Lab-Tested', mode: 'Lend', val: 160, grams: 14, owner: 'ROB-2025-019', loc: 'Robotics Cell B', spec: '9g 180° servo + horns', ts: now - 2 * day },
+            { id: 'c7', name: '4-Ch 5V Optocoupler Relay', cat: 'Power', qty: 3, avail: 3, cond: 'Mint', mode: 'Lend', val: 280, grams: 58, owner: 'ECE-2026-088', loc: 'Hostel B-304', spec: 'Opto-isolated, 10A 250VAC', ts: now - 5 * day },
+            { id: 'c8', name: '16x2 I2C LCD Module', cat: 'Display', qty: 3, avail: 3, cond: 'Good', mode: 'Donate', val: 220, grams: 36, owner: 'ECE-2026-088', loc: 'Maker Bay 1', spec: 'PCF8574 I2C backpack soldered', ts: now - 6 * day },
+            { id: 'c9', name: 'DHT22 Temp & Humidity Sensor', cat: 'Sensor', qty: 4, avail: 4, cond: 'Lab-Tested', mode: 'Donate', val: 260, grams: 10, owner: 'ECE-2026-042', loc: 'IoT Bench 3', spec: 'High-accuracy digital 1-wire sensor', ts: now - 3 * day },
+            { id: 'c10', name: 'L298N Dual H-Bridge Driver', cat: 'Power', qty: 3, avail: 3, cond: 'Good', mode: 'Lend', val: 210, grams: 38, owner: 'ROB-2025-019', loc: 'Robotics Cell B', spec: 'Dual DC/Stepper 2A/ch + heatsink', ts: now - 7 * day },
+            { id: 'c11', name: 'LoRa SX1278 433MHz Transceiver', cat: 'Comms', qty: 2, avail: 2, cond: 'Mint', mode: 'Lend', val: 540, grams: 20, owner: 'ECE-2026-042', loc: 'RF & IoT Lab', spec: 'Long-range SPI RF + spring antenna', ts: now - 2 * day },
+            { id: 'c12', name: '0.96" I2C OLED Display', cat: 'Display', qty: 4, avail: 3, cond: 'Mint', mode: 'Lend', val: 310, grams: 15, owner: 'ECE-2026-088', loc: 'Embedded Lab 204', spec: '128x64 SSD1306 cyan/yellow panel', ts: now - 3 * day }
+          ],
+          transactions: [
+            { id: 'tx1', compId: 'c1', compName: 'ESP32-WROOM-32 DevKit', userId: 'ECE-2026-088', qty: 1, mode: 'Lend', days: 14, tag: 'Smart Energy', status: 'Active', code: 'RC-8F2A', saved: 480, grams: 32, ts: now - 2 * day },
+            { id: 'tx2', compId: 'c3', compName: 'RFID-RC522 Reader Kit', userId: 'ECE-2026-042', qty: 1, mode: 'Lend', days: 7, tag: 'Lab Lock', status: 'Returned', code: 'RC-4D9C', saved: 240, grams: 24, ts: now - 5 * day },
+            { id: 'tx3', compId: 'c5', compName: 'HC-SR04 Ultrasonic Sensor', userId: 'ECE-2026-042', qty: 1, mode: 'Donate', days: 0, tag: 'Mini Bot', status: 'Claimed', code: 'RC-1B7E', saved: 120, grams: 12, ts: now - 3 * day }
+          ],
+          blueprints: [
+            { id: 'bp1', title: 'Nexus Smart Classroom Energy OS', reqs: [{ kw: 'ESP32', qty: 1 }, { kw: 'mmWave', qty: 1 }, { kw: 'Relay', qty: 1 }, { kw: 'LCD', qty: 1 }] },
+            { id: 'bp2', title: 'RFID Campus Access Lock', reqs: [{ kw: 'ESP32', qty: 1 }, { kw: 'RFID', qty: 1 }, { kw: 'SG90', qty: 1 }, { kw: 'OLED', qty: 1 }] },
+            { id: 'bp3', title: 'Autonomous Obstacle Rover', reqs: [{ kw: 'Arduino Uno', qty: 1 }, { kw: 'HC-SR04', qty: 1 }, { kw: 'L298N', qty: 1 }, { kw: 'SG90', qty: 1 }] },
+            { id: 'bp4', title: 'LoRa Agri-Drone Telemetry', reqs: [{ kw: 'ESP32', qty: 1 }, { kw: 'LoRa', qty: 1 }, { kw: 'DHT22', qty: 1 }, { kw: 'OLED', qty: 1 }] }
+          ],
+          auditLogs: [
+            { id: 'lg1', ts: now - 3600000, actor: 'SYSTEM', action: 'ReCircuit Security Engine Online (TEAM DEEP THINKERS)', sev: 'INFO' },
+            { id: 'lg2', ts: now - 1800000, actor: 'ECE-2026-088', action: 'Borrowed ESP32-WROOM-32 DevKit (RC-8F2A)', sev: 'INFO' }
+          ]
+        };
+      }
+
+      /* ----------------------------------------------------------------------
+         STATE & HELPERS
+         ---------------------------------------------------------------------- */
+      let db = null;
+      let currentView = 'home';
+      let activeCat = 'All';
+      let dashTab = 'active';
+      let adminTab = 'logs';
+      let logFilter = 'ALL';
+      let bomDraft = [];
+      let pending2FA = null;
+      let lockoutTimer = null;
+      let bootTimer = null;
+      let selectedHeroCid = null;
+
+      function saveDB() {
+        try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (_) {}
+      }
+
+      function addAudit(actor, action, sev = 'INFO') {
+        db.auditLogs.unshift({ id: 'lg' + Date.now() + Math.random().toString(16).slice(2, 5), ts: Date.now(), actor, action, sev });
+        if (db.auditLogs.length > 150) db.auditLogs.pop();
+        saveDB();
+      }
+
+      function currentUser() {
+        if (!db.session) return null;
+        return db.users.find(u => u.id === db.session.userId) || null;
+      }
+
+      function esc(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function genCode() {
+        return 'RC-' + Math.random().toString(16).slice(2, 6).toUpperCase();
+      }
+
+      function toast(msg, type = 'ok', duration = 3400) {
+        const wrap = document.getElementById('toast-wrap');
+        const t = document.createElement('div');
+        t.className = 'toast' + (type === 'err' ? ' err' : type === 'otp' ? ' otp' : '');
+        const dotColor = type === 'err' ? 'var(--rose)' : type === 'otp' ? 'var(--cyan-bright)' : 'var(--emerald-bright)';
+        t.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:${dotColor};flex-shrink:0;"></span><span>${esc(msg)}</span>`;
+        wrap.appendChild(t);
+        setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 220); }, duration);
+      }
+
+      /* ----------------------------------------------------------------------
+         ANIMATED PCB GRID CANVAS & GLOBAL TOUCH RIPPLES
+         ---------------------------------------------------------------------- */
+      function initBgCanvas() {
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h;
+        const packets = [];
+
+        function resize() {
+          w = canvas.width = window.innerWidth;
+          h = canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        for (let i = 0; i < 18; i++) {
+          packets.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() > 0.5 ? 1 : -1) * 0.65, c: i % 2 ? '#10b981' : '#22d3ee' });
+        }
+
+        function draw() {
+          ctx.clearRect(0, 0, w, h);
+          ctx.strokeStyle = 'rgba(6, 182, 212, 0.05)';
+          ctx.lineWidth = 1;
+          const step = 48;
+          for (let x = 0; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+          for (let y = 0; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+          packets.forEach(p => {
+            p.x += p.vx;
+            if (p.x < 0) p.x = w;
+            if (p.x > w) p.x = 0;
+            ctx.fillStyle = p.c;
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = p.c;
+            ctx.fillRect(p.x, Math.floor(p.y / step) * step - 1, 14, 2);
+          });
+          ctx.shadowBlur = 0;
+          requestAnimationFrame(draw);
+        }
+        draw();
+      }
+
+      // Global electric cyan/emerald ripple on every click/tap anywhere
+      document.addEventListener('pointerdown', (e) => {
+        const r = document.createElement('div');
+        r.className = 'touch-ripple';
+        r.style.left = e.clientX + 'px';
+        r.style.top = e.clientY + 'px';
+        document.body.appendChild(r);
+        setTimeout(() => r.remove(), 500);
+      });
+
+      /* ----------------------------------------------------------------------
+         BOOT ANIMATION
+         ---------------------------------------------------------------------- */
+      function hideBoot() {
+        clearTimeout(bootTimer);
+        document.getElementById('boot-screen').classList.add('hidden');
+      }
+
+      function replayBoot() {
+        const el = document.getElementById('boot-screen');
+        el.classList.remove('hidden');
+        const clone = el.cloneNode(true);
+        el.parentNode.replaceChild(clone, el);
+        document.getElementById('btn-skip-boot').addEventListener('click', hideBoot);
+        clearTimeout(bootTimer);
+        bootTimer = setTimeout(hideBoot, 3200);
+      }
+
+      /* ----------------------------------------------------------------------
+         NAVIGATION & AUTH HEADER
+         ---------------------------------------------------------------------- */
+      function navTo(view) {
+        const user = currentUser();
+        if (view === 'admin' && (!user || user.role !== 'ADMIN')) {
+          toast('Specialized Admin Clearance required.', 'err');
+          openSecurityModal('admin');
+          return;
+        }
+        currentView = view;
+        document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+        const target = document.getElementById('view-' + view);
+        if (target) target.classList.add('active');
+        document.querySelectorAll('.nav-btn, .mnav-btn').forEach(b => b.classList.toggle('active', b.dataset.nav === view));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        renderView();
+      }
+
+      function renderAuthHeader() {
+        const slot = document.getElementById('auth-slot');
+        const user = currentUser();
+        const isAdmin = user && user.role === 'ADMIN';
+        document.getElementById('nav-admin-btn').style.display = isAdmin ? 'inline-flex' : 'none';
+        document.getElementById('mnav-admin-btn').style.display = isAdmin ? 'flex' : 'none';
+
+        if (user) {
+          const provTag = user.role === 'ADMIN' ? 'Admin Clearance' : user.provider.includes('Google') ? 'Google' : 'Campus';
+          slot.innerHTML = `
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="badge ${isAdmin ? 'b-cyan' : 'b-emerald'}">${provTag} · ${esc(db.session.sessionId.slice(0, 8))}</span>
+              <button class="btn btn-glass btn-sm" id="btn-signout" type="button">Logout</button>
+            </div>
+          `;
+          document.getElementById('btn-signout').addEventListener('click', () => {
+            addAudit(user.email, 'Session terminated (Logout)', 'INFO');
+            db.session = null;
+            saveDB();
+            renderAuthHeader();
+            if (currentView === 'admin') navTo('home');
+            else renderView();
+            toast('Logged out securely.');
+          });
+        } else {
+          slot.innerHTML = `<button class="btn btn-primary btn-sm" id="btn-open-sec" type="button">Sign In</button>`;
+          document.getElementById('btn-open-sec').addEventListener('click', () => openSecurityModal('student'));
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         COMPONENT CARD & 3D TILT
+         ---------------------------------------------------------------------- */
+      function cardHTML(c) {
+        const badgeMode = c.mode === 'Donate' ? `<span class="badge b-cyan">Donate</span>` : `<span class="badge b-emerald">Lend</span>`;
+        return `
+          <article class="glass comp-card" data-tilt>
+            <div class="card-glare"></div>
+            <div class="comp-top">
+              <div class="comp-svg-box">${hwSVG(c.cat, 32)}</div>
+              <div style="flex:1; min-width:0;">
+                <div class="comp-name">${esc(c.name)}</div>
+                <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                  ${badgeMode}
+                  <span class="badge b-slate">${esc(c.cond)}</span>
+                  <span class="badge b-slate">${esc(c.cat)}</span>
+                </div>
+              </div>
+            </div>
+            <div class="comp-spec">${esc(c.spec)}</div>
+            <div class="comp-metrics">
+              <div><span>Stock</span><strong style="color:${c.avail > 0 ? 'var(--emerald-bright)' : 'var(--rose)'};">${c.avail} / ${c.qty}</strong></div>
+              <div><span>Value</span><strong style="color:var(--cyan-bright);">₹${c.val}</strong></div>
+            </div>
+            <div class="comp-foot">
+              <span style="font-size:0.72rem; color:var(--text-sub);">${esc(c.loc)}</span>
+              <button class="btn btn-primary btn-sm btn-req-open" data-id="${c.id}" type="button" ${c.avail <= 0 ? 'disabled' : ''}>
+                ${c.avail > 0 ? (c.mode === 'Donate' ? 'Claim' : 'Request') : 'Out'}
+              </button>
+            </div>
+          </article>
+        `;
+      }
+
+      function bindCardTilt() {
+        document.querySelectorAll('[data-tilt]').forEach(card => {
+          card.addEventListener('pointermove', (e) => {
+            const rect = card.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / rect.width;
+            const y = (e.clientY - rect.top) / rect.height;
+            card.style.transform = `perspective(700px) rotateX(${(0.5 - y) * 8}deg) rotateY(${(x - 0.5) * 8}deg) translateY(-2px)`;
+            card.style.setProperty('--gx', `${x * 100}%`);
+            card.style.setProperty('--gy', `${y * 100}%`);
+          });
+          card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         RENDER: HOME & CATALOG
+         ---------------------------------------------------------------------- */
+      function renderHome() {
+        const totalStock = db.components.reduce((a, c) => a + c.qty, 0);
+        const reuses = db.transactions.length;
+        const saved = db.transactions.reduce((a, t) => a + t.saved, 0);
+        const ewaste = db.transactions.reduce((a, t) => a + t.grams, 0);
+
+        document.getElementById('home-kpis').innerHTML = `
+          <div class="glass kpi-box"><div class="kpi-lbl">Campus Stock</div><div class="kpi-num em">${totalStock}</div></div>
+          <div class="glass kpi-box"><div class="kpi-lbl">Parts Reused</div><div class="kpi-num cy">${reuses}</div></div>
+          <div class="glass kpi-box"><div class="kpi-lbl">Money Saved</div><div class="kpi-num em">₹${saved}</div></div>
+          <div class="glass kpi-box"><div class="kpi-lbl">E-Waste Diverted</div><div class="kpi-num cy">${ewaste}g</div></div>
+        `;
+        document.getElementById('home-featured').innerHTML = db.components.filter(c => c.avail > 0).slice(0, 4).map(cardHTML).join('');
+        bindCardTilt();
+      }
+
+      function renderCatalog() {
+        const q = document.getElementById('cat-search').value.trim().toLowerCase();
+        const cond = document.getElementById('cat-cond').value;
+        const sort = document.getElementById('cat-sort').value;
+        const availOnly = document.getElementById('cat-avail').checked;
+
+        let list = db.components.filter(c => {
+          const mQ = !q || (c.name + c.cat + c.spec + c.loc).toLowerCase().includes(q);
+          const mCat = activeCat === 'All' || c.cat === activeCat;
+          const mCond = cond === 'All' || c.cond === cond;
+          const mAvail = !availOnly || c.avail > 0;
+          return mQ && mCat && mCond && mAvail;
+        });
+
+        if (sort === 'newest') list.sort((a, b) => b.ts - a.ts);
+        if (sort === 'value') list.sort((a, b) => b.val - a.val);
+        if (sort === 'qty') list.sort((a, b) => b.avail - a.avail);
+
+        const grid = document.getElementById('catalog-grid');
+        grid.innerHTML = list.length
+          ? list.map(cardHTML).join('')
+          : `<div class="glass" style="grid-column:1/-1; padding:32px; text-align:center; color:var(--text-sub);">No matching hardware found.</div>`;
+        bindCardTilt();
+      }
+
+      /* ----------------------------------------------------------------------
+         REQUEST / CLAIM MODAL
+         ---------------------------------------------------------------------- */
+      function openRequestModal(compId) {
+        const user = currentUser();
+        if (!user) { toast('Sign in to request hardware.', 'err'); openSecurityModal('student'); return; }
+        if (user.status === 'SUSPENDED') { toast('Account suspended by Admin SecOps.', 'err'); return; }
+        const c = db.components.find(x => x.id === compId);
+        if (!c || c.avail <= 0) return;
+
+        document.getElementById('modal-req-body').innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <strong>${esc(c.name)}</strong>
+            <button class="btn btn-glass btn-sm" data-close="modal-req" type="button">Close</button>
+          </div>
+          <div class="sim-banner">LOCAL DEMO SIM // Generates pickup verification code (RC-XXXX) in LocalStorage.</div>
+          <form id="form-confirm-req" style="display:flex; flex-direction:column; gap:12px;">
+            <div class="form-2col">
+              <div class="field"><label>Quantity (Max ${c.avail})</label><input id="rq-qty" class="input" type="number" min="1" max="${c.avail}" value="1" required /></div>
+              ${c.mode === 'Lend'
+                ? `<div class="field"><label>Duration</label><select id="rq-days" class="select"><option value="3">3 Days</option><option value="7" selected>7 Days</option><option value="14">14 Days</option></select></div>`
+                : `<div class="field"><label>Mode</label><input class="input" value="Permanent Claim" disabled /></div>`
+              }
+            </div>
+            <div class="field"><label>Project Tag</label><input id="rq-tag" class="input" placeholder="e.g., IoT Lab Mini Project" required /></div>
+            <button class="btn btn-primary" type="submit">${c.mode === 'Donate' ? 'Confirm Claim' : 'Confirm Borrow'} (Save ₹${c.val})</button>
+          </form>
+        `;
+        document.getElementById('modal-req').classList.add('open');
+
+        document.getElementById('form-confirm-req').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const qty = parseInt(document.getElementById('rq-qty').value, 10);
+          const days = c.mode === 'Lend' ? parseInt(document.getElementById('rq-days').value, 10) : 0;
+          const tag = document.getElementById('rq-tag').value.trim();
+          if (qty < 1 || qty > c.avail) return;
+
+          c.avail -= qty;
+          const code = genCode();
+          db.transactions.unshift({
+            id: 'tx' + Date.now(),
+            compId: c.id,
+            compName: c.name,
+            userId: user.id,
+            qty,
+            mode: c.mode,
+            days,
+            tag,
+            status: c.mode === 'Donate' ? 'Claimed' : 'Active',
+            code,
+            saved: c.val * qty,
+            grams: c.grams * qty,
+            ts: Date.now()
+          });
+          addAudit(user.email, `${c.mode === 'Donate' ? 'Claimed' : 'Borrowed'} ${c.name} x${qty} (${code})`, 'INFO');
+          document.getElementById('modal-req').classList.remove('open');
+          renderView();
+          toast(`Confirmed! Pickup Code: ${code}`);
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         RENDER: PROJECT MATCHER
+         ---------------------------------------------------------------------- */
+      function evalBlueprint(bp) {
+        let reqTotal = 0, matchTotal = 0, saved = 0;
+        const rows = bp.reqs.map(r => {
+          reqTotal += r.qty;
+          const kw = r.kw.toLowerCase();
+          const hit = db.components.find(c => c.avail > 0 && (c.name + c.cat).toLowerCase().includes(kw));
+          const got = hit ? Math.min(hit.avail, r.qty) : 0;
+          matchTotal += got;
+          if (hit) saved += got * hit.val;
+          return { kw: r.kw, req: r.qty, got, comp: hit };
+        });
+        return { pct: reqTotal ? Math.round((matchTotal / reqTotal) * 100) : 0, saved, matchTotal, rows };
+      }
+
+      function renderMatcher() {
+        document.getElementById('matcher-list').innerHTML = db.blueprints.map(bp => {
+          const ev = evalBlueprint(bp);
+          return `
+            <div class="glass proj-card" data-tilt>
+              <div class="card-glare"></div>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <strong>${esc(bp.title)}</strong>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <span class="badge ${ev.pct === 100 ? 'b-emerald' : ev.pct >= 50 ? 'b-amber' : 'b-rose'}">${ev.pct}% Ready</span>
+                  <span style="font-family:var(--font-mono); font-size:0.78rem; color:var(--cyan-bright);">₹${ev.saved} Saved</span>
+                </div>
+              </div>
+              <div class="prog-track"><div class="prog-fill" style="width:${ev.pct}%;"></div></div>
+              ${ev.rows.map(r => `
+                <div class="bom-row">
+                  <span><strong>${esc(r.kw)}</strong> <span style="color:var(--text-dim);">${r.comp ? '→ ' + esc(r.comp.name) : 'Shortfall'}</span></span>
+                  <span class="badge ${r.got >= r.req ? 'b-emerald' : 'b-rose'}">${r.got}/${r.req}</span>
+                </div>
+              `).join('')}
+              <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+                <button class="btn btn-primary btn-sm btn-kit-req" data-bp="${bp.id}" type="button" ${ev.matchTotal === 0 ? 'disabled' : ''}>
+                  1-Click Request Available Kit (${ev.matchTotal})
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        document.getElementById('bom-draft').innerHTML = bomDraft.map((d, i) => `
+          <div class="bom-row">
+            <span>${esc(d.kw)} &times; ${d.qty}</span>
+            <button class="btn btn-danger btn-sm btn-bom-del" data-i="${i}" type="button">X</button>
+          </div>
+        `).join('');
+        bindCardTilt();
+      }
+
+      /* ----------------------------------------------------------------------
+         RENDER: STUDENT DASHBOARD
+         ---------------------------------------------------------------------- */
+      function renderDashboard() {
+        const root = document.getElementById('dash-root');
+        const user = currentUser();
+        if (!user) {
+          root.innerHTML = `<div class="glass" style="padding:36px; text-align:center;"><p style="color:var(--text-sub); margin-bottom:14px;">Sign in to view your reuse telemetry &amp; pickup codes.</p><button class="btn btn-primary" id="btn-dash-login" type="button">Open Security Portal</button></div>`;
+          document.getElementById('btn-dash-login').addEventListener('click', () => openSecurityModal('student'));
+          return;
+        }
+
+        const myTx = db.transactions.filter(t => t.userId === user.id);
+        const active = myTx.filter(t => t.status === 'Active');
+        const saved = myTx.reduce((a, t) => a + t.saved, 0);
+        const grams = myTx.reduce((a, t) => a + t.grams, 0);
+        const myListings = db.components.filter(c => c.owner === user.id);
+
+        const cats = {};
+        db.components.forEach(c => cats[c.cat] = (cats[c.cat] || 0) + c.qty);
+        const maxC = Math.max(1, ...Object.values(cats));
+        const pct = Math.min(100, Math.round((db.transactions.length / Math.max(1, db.components.length)) * 100));
+
+        root.innerHTML = `
+          <div class="glass" style="padding:16px 20px; margin-bottom:18px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
+            <div>
+              <strong style="font-size:1.05rem;">${esc(user.name)}</strong>
+              <span style="color:var(--text-sub); font-size:0.82rem; margin-left:8px;">${esc(user.email)} · ${esc(user.dept)}</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <span class="badge b-emerald">${esc(user.provider)}</span>
+              <span class="badge b-cyan">${esc(user.id)}</span>
+            </div>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="glass kpi-box"><div class="kpi-lbl">Reused</div><div class="kpi-num em">${myTx.length}</div></div>
+            <div class="glass kpi-box"><div class="kpi-lbl">Active Loans</div><div class="kpi-num cy">${active.length}</div></div>
+            <div class="glass kpi-box"><div class="kpi-lbl">Est. Saved</div><div class="kpi-num em">₹${saved}</div></div>
+            <div class="glass kpi-box"><div class="kpi-lbl">E-Waste Diverted</div><div class="kpi-num cy">${grams}g</div></div>
+          </div>
+
+          <div class="analytics-row">
+            <div class="glass" style="padding:18px;">
+              <div class="kpi-lbl" style="margin-bottom:12px;">Campus Stock Distribution</div>
+              ${Object.entries(cats).map(([k, v]) => `
+                <div class="bar-item">
+                  <span style="color:var(--text-sub);">${k}</span>
+                  <div class="prog-track" style="margin:0;"><div class="prog-fill" style="width:${Math.round((v / maxC) * 100)}%;"></div></div>
+                  <strong style="font-family:var(--font-mono); text-align:right;">${v}</strong>
+                </div>
+              `).join('')}
+            </div>
+            <div class="glass" style="padding:18px; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+              <div class="kpi-lbl" style="margin-bottom:10px;">Circularity Index</div>
+              <svg width="96" height="96" viewBox="0 0 90 90">
+                <circle cx="45" cy="45" r="34" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="8"/>
+                <circle cx="45" cy="45" r="34" fill="none" stroke="#34d399" stroke-width="8" stroke-linecap="round"
+                  stroke-dasharray="214" stroke-dashoffset="${214 - (214 * pct) / 100}" transform="rotate(-90 45 45)"/>
+                <text x="45" y="49" fill="#f1f5f9" font-family="monospace" font-size="15" font-weight="800" text-anchor="middle">${pct}%</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="glass" style="padding:18px;">
+            <div class="tabs">
+              <button class="tab-btn ${dashTab === 'active' ? 'active' : ''}" data-dtab="active" type="button">Active Borrows (${active.length})</button>
+              <button class="tab-btn ${dashTab === 'listings' ? 'active' : ''}" data-dtab="listings" type="button">My Listings (${myListings.length})</button>
+              <button class="tab-btn ${dashTab === 'history' ? 'active' : ''}" data-dtab="history" type="button">History (${myTx.length})</button>
+            </div>
+            <div class="table-scroll" id="dash-table-wrap"></div>
+          </div>
+        `;
+
+        const tw = document.getElementById('dash-table-wrap');
+        if (dashTab === 'active') {
+          tw.innerHTML = active.length ? `<table><thead><tr><th>Part</th><th>Qty</th><th>Pickup Code</th><th>Action</th></tr></thead><tbody>${
+            active.map(t => `<tr><td><strong>${esc(t.compName)}</strong></td><td>${t.qty}</td><td><span class="code-chip">${t.code}</span></td><td><button class="btn btn-primary btn-sm btn-ret-tx" data-tx="${t.id}" type="button">Return Component</button></td></tr>`).join('')
+          }</tbody></table>` : `<p style="color:var(--text-sub); font-size:0.82rem;">No active borrows.</p>`;
+        } else if (dashTab === 'listings') {
+          tw.innerHTML = myListings.length ? `<table><thead><tr><th>Part</th><th>Mode</th><th>Stock</th><th>Value</th><th>Action</th></tr></thead><tbody>${
+            myListings.map(c => `<tr><td><strong>${esc(c.name)}</strong></td><td><span class="badge b-emerald">${c.mode}</span></td><td>${c.avail}/${c.qty}</td><td>₹${c.val}</td><td><button class="btn btn-danger btn-sm btn-del-comp" data-cid="${c.id}" type="button">Delete</button></td></tr>`).join('')
+          }</tbody></table>` : `<p style="color:var(--text-sub); font-size:0.82rem;">No parts listed yet.</p>`;
+        } else {
+          tw.innerHTML = myTx.length ? `<table><thead><tr><th>Part</th><th>Mode</th><th>Code</th><th>Status</th><th>Saved</th></tr></thead><tbody>${
+            myTx.map(t => `<tr><td>${esc(t.compName)}</td><td>${t.mode}</td><td><span class="code-chip">${t.code}</span></td><td><span class="badge b-cyan">${t.status}</span></td><td>₹${t.saved}</td></tr>`).join('')
+          }</tbody></table>` : `<p style="color:var(--text-sub); font-size:0.82rem;">No history yet.</p>`;
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         RENDER: ADMIN SECURITY COMMAND CENTER
+         ---------------------------------------------------------------------- */
+      function renderAdmin() {
+        const root = document.getElementById('admin-root');
+        const activeTx = db.transactions.filter(t => t.status === 'Active').length;
+        const blocked = db.auditLogs.filter(l => l.sev === 'CRITICAL').length;
+
+        root.innerHTML = `
+          <div class="kpi-strip">
+            <div class="glass kpi-box"><div class="kpi-lbl">Registered Users</div><div class="kpi-num em">${db.users.length}</div></div>
+            <div class="glass kpi-box"><div class="kpi-lbl">Active Borrows</div><div class="kpi-num cy">${activeTx}</div></div>
+            <div class="glass kpi-box"><div class="kpi-lbl">Blocked Intrusions</div><div class="kpi-num" style="color:var(--rose);">${blocked}</div></div>
+            <div class="glass kpi-box"><div class="kpi-lbl">Student 2FA</div><div class="kpi-num em">${db.security.student2FA ? 'ON' : 'OPT'}</div></div>
+          </div>
+
+          <div class="glass" style="padding:18px;">
+            <div class="tabs">
+              <button class="tab-btn ${adminTab === 'logs' ? 'active' : ''}" data-atab="logs" type="button">Security Audit Log</button>
+              <button class="tab-btn ${adminTab === 'policies' ? 'active' : ''}" data-atab="policies" type="button">Policies &amp; Admin Emails</button>
+              <button class="tab-btn ${adminTab === 'users' ? 'active' : ''}" data-atab="users" type="button">User Access Control</button>
+              <button class="tab-btn ${adminTab === 'mod' ? 'active' : ''}" data-atab="mod" type="button">Transaction Moderation</button>
+            </div>
+            <div id="admin-tab-body"></div>
+          </div>
+        `;
+
+        const body = document.getElementById('admin-tab-body');
+        if (adminTab === 'logs') {
+          const logs = logFilter === 'ALL' ? db.auditLogs : db.auditLogs.filter(l => l.sev === logFilter);
+          body.innerHTML = `
+            <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+              ${['ALL', 'INFO', 'WARN', 'CRITICAL'].map(s => `<button class="cat-pill ${logFilter === s ? 'active' : ''}" data-lfilt="${s}" type="button">${s}</button>`).join('')}
+            </div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Severity</th></tr></thead>
+                <tbody>
+                  ${logs.map(l => {
+                    const cls = l.sev === 'CRITICAL' ? 'b-rose' : l.sev === 'WARN' ? 'b-amber' : 'b-cyan';
+                    return `<tr><td style="font-family:var(--font-mono); font-size:0.72rem;">${new Date(l.ts).toLocaleTimeString()}</td><td><strong>${esc(l.actor)}</strong></td><td>${esc(l.action)}</td><td><span class="badge ${cls}">${l.sev}</span></td></tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else if (adminTab === 'policies') {
+          body.innerHTML = `
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px;">
+              <div class="bom-row" style="padding:14px;">
+                <div><strong>Mandatory Student 2FA</strong><div style="font-size:0.72rem; color:var(--text-sub);">Require OTP for all student logins</div></div>
+                <button class="btn ${db.security.student2FA ? 'btn-primary' : 'btn-glass'} btn-sm" id="btn-tog-s2fa" type="button">${db.security.student2FA ? 'ENABLED' : 'DISABLED'}</button>
+              </div>
+              <div class="bom-row" style="padding:14px;">
+                <div><strong>Strict Admin Domain Lock</strong><div style="font-size:0.72rem; color:var(--text-sub);">Enforce ${ADMIN_DOMAIN}</div></div>
+                <button class="btn ${db.security.strictAdminDomain ? 'btn-primary' : 'btn-danger'} btn-sm" id="btn-tog-dom" type="button">${db.security.strictAdminDomain ? 'ENFORCED' : 'RELAXED'}</button>
+              </div>
+            </div>
+            <div style="margin-bottom:10px; font-family:var(--font-mono); font-size:0.74rem; color:var(--cyan-bright);">AUTHORIZED ADMIN EMAIL WHITELIST</div>
+            <div style="margin-bottom:12px;">
+              ${db.security.authorizedAdminEmails.map(em => `<div class="bom-row"><span style="font-family:var(--font-mono);">${esc(em)}</span><span class="badge b-emerald">AUTHORIZED</span></div>`).join('')}
+            </div>
+            <form id="form-add-adm-email" style="display:flex; gap:8px;">
+              <input id="new-adm-email" class="input" type="email" placeholder="lead${ADMIN_DOMAIN}" required />
+              <button class="btn btn-primary btn-sm" type="submit">Add Admin Email</button>
+            </form>
+          `;
+          document.getElementById('btn-tog-s2fa').addEventListener('click', () => {
+            db.security.student2FA = !db.security.student2FA;
+            addAudit(currentUser().email, `Student 2FA set to ${db.security.student2FA ? 'ENABLED' : 'DISABLED'}`, 'WARN');
+            renderAdmin();
+          });
+          document.getElementById('btn-tog-dom').addEventListener('click', () => {
+            db.security.strictAdminDomain = !db.security.strictAdminDomain;
+            addAudit(currentUser().email, `Strict Admin Domain Lock set to ${db.security.strictAdminDomain ? 'ENFORCED' : 'RELAXED'}`, 'WARN');
+            renderAdmin();
+          });
+          document.getElementById('form-add-adm-email').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const em = document.getElementById('new-adm-email').value.trim().toLowerCase();
+            if (!em.endsWith(ADMIN_DOMAIN)) { toast(`Must end with ${ADMIN_DOMAIN}`, 'err'); return; }
+            if (!db.security.authorizedAdminEmails.includes(em)) {
+              db.security.authorizedAdminEmails.push(em);
+              const admHash = await hashPass('DeepThinkers@2026');
+              db.users.push({ id: 'ADMIN-' + Math.floor(100 + Math.random() * 899), email: em, name: 'Authorized Admin', dept: 'Admin', role: 'ADMIN', provider: 'Admin Clearance', passHash: admHash, status: 'VERIFIED', color: '#22d3ee' });
+              addAudit(currentUser().email, `Whitelisted new Admin Email: ${em}`, 'INFO');
+              renderAdmin();
+              toast(`Added ${em} to Admin Whitelist.`);
+            }
+          });
+        } else if (adminTab === 'users') {
+          body.innerHTML = `
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>User</th><th>Email</th><th>Auth Method</th><th>Dept</th><th>Status</th><th>Control</th></tr></thead>
+                <tbody>
+                  ${db.users.map(u => `
+                    <tr>
+                      <td><strong>${esc(u.name)}</strong></td>
+                      <td style="font-family:var(--font-mono); font-size:0.74rem;">${esc(u.email)}</td>
+                      <td><span class="badge b-slate">${esc(u.provider)}</span></td>
+                      <td>${esc(u.dept)}</td>
+                      <td><span class="badge ${u.status === 'VERIFIED' ? 'b-emerald' : 'b-rose'}">${u.status}</span></td>
+                      <td>
+                        ${u.role === 'ADMIN' ? '<span style="color:var(--text-dim);">Protected</span>' : `
+                          <button class="btn ${u.status === 'VERIFIED' ? 'btn-danger' : 'btn-primary'} btn-sm btn-u-toggle" data-uid="${u.id}" type="button">
+                            ${u.status === 'VERIFIED' ? 'Suspend' : 'Reinstate'}
+                          </button>
+                        `}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        } else {
+          body.innerHTML = `
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Part</th><th>User</th><th>Code</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${db.transactions.map(t => `
+                    <tr>
+                      <td><strong>${esc(t.compName)}</strong> x${t.qty}</td>
+                      <td>${esc(t.userId)}</td>
+                      <td><span class="code-chip">${t.code}</span></td>
+                      <td><span class="badge b-cyan">${t.status}</span></td>
+                      <td>${t.status === 'Active' ? `<button class="btn btn-primary btn-sm btn-ret-tx" data-tx="${t.id}" type="button">Force Return</button>` : '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+      }
+
+      /* ----------------------------------------------------------------------
+         SECURITY PORTAL (GOOGLE OAUTH SIM + CAMPUS + SPECIALIZED ADMIN EMAIL)
+         ---------------------------------------------------------------------- */
+      function openSecurityModal(tab = 'student') {
+        document.getElementById('sec-google-panel').style.display = 'none';
+        document.getElementById('sec-2fa-panel').style.display = 'none';
+        document.getElementById('sec-main-panel').style.display = 'block';
+        document.getElementById('adm-deny-box').style.display = 'none';
+        switchSecTab(tab);
+        updateLockoutUI();
+        document.getElementById('modal-sec').classList.add('open');
+      }
+
+      function switchSecTab(tab) {
+        document.querySelectorAll('[data-sec-tab]').forEach(b => b.classList.toggle('active', b.dataset.secTab === tab));
+        document.getElementById('tab-stu-login').style.display = tab === 'student' ? 'block' : 'none';
+        document.getElementById('form-stu-reg').style.display = tab === 'register' ? 'flex' : 'none';
+        document.getElementById('form-adm-login').style.display = tab === 'admin' ? 'flex' : 'none';
+      }
+
+      function openGoogleChooser() {
+        if (updateLockoutUI()) return;
+        document.getElementById('sec-main-panel').style.display = 'none';
+        document.getElementById('sec-google-panel').style.display = 'block';
+        const gUsers = db.users.filter(u => u.role === 'STUDENT' && u.provider.includes('Google'));
+        document.getElementById('google-accounts-list').innerHTML = gUsers.map(u => {
+          const initials = u.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+          return `
+            <button class="g-account-item btn-pick-google" data-uid="${u.id}" type="button">
+              <div class="g-avatar" style="background:${u.color || '#34d399'};">${initials}</div>
+              <div style="flex:1; min-width:0;">
+                <strong style="display:block; font-size:0.86rem;">${esc(u.name)}</strong>
+                <span style="display:block; font-size:0.74rem; color:var(--text-sub); font-family:var(--font-mono);">${esc(u.email)}</span>
+              </div>
+              <span class="badge b-slate">${esc(u.dept)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function updateLockoutUI() {
+        const box = document.getElementById('sec-lockout-box');
+        clearInterval(lockoutTimer);
+        const rem = Math.ceil((db.security.lockoutUntil - Date.now()) / 1000);
+        if (rem > 0) {
+          box.style.display = 'block';
+          box.textContent = `BRUTE-FORCE LOCKOUT: Retry authentication in ${rem}s.`;
+          lockoutTimer = setInterval(() => {
+            const r = Math.ceil((db.security.lockoutUntil - Date.now()) / 1000);
+            if (r <= 0) {
+              clearInterval(lockoutTimer);
+              box.style.display = 'none';
+              db.security.failedAttempts = 0;
+              saveDB();
+            } else {
+              box.textContent = `BRUTE-FORCE LOCKOUT: Retry authentication in ${r}s.`;
+            }
+          }, 500);
+          return true;
+        }
+        box.style.display = 'none';
+        return false;
+      }
+
+      function recordFailure(actor, reason) {
+        db.security.failedAttempts++;
+        if (db.security.failedAttempts >= 3) {
+          db.security.lockoutUntil = Date.now() + 15000;
+          addAudit(actor || 'UNKNOWN', `Brute-force lockout triggered (15s) — ${reason}`, 'CRITICAL');
+          updateLockoutUI();
+          toast('3 failed attempts! 15s security lockout active.', 'err');
+        } else {
+          addAudit(actor || 'UNKNOWN', `${reason} (${db.security.failedAttempts}/3)`, 'WARN');
+          toast(`${reason} (${db.security.failedAttempts}/3)`, 'err');
+        }
+        saveDB();
+      }
+
+      function issueSession(user) {
+        db.security.failedAttempts = 0;
+        db.session = { userId: user.id, role: user.role, sessionId: 'SES-' + Math.random().toString(16).slice(2, 10).toUpperCase() };
+        addAudit(user.email, `Authenticated via ${user.provider} (${db.session.sessionId})`, 'INFO');
+        document.getElementById('modal-sec').classList.remove('open');
+        renderAuthHeader();
+        if (user.role === 'ADMIN') navTo('admin');
+        else renderView();
+        toast(`Welcome, ${user.name}`);
+      }
+
+      function trigger2FA(user) {
+        const otp = String(Math.floor(100000 + Math.random() * 900000));
+        pending2FA = { user, otp };
+        document.getElementById('sec-main-panel').style.display = 'none';
+        document.getElementById('sec-google-panel').style.display = 'none';
+        document.getElementById('sec-2fa-panel').style.display = 'block';
+        document.getElementById('otp-input').value = '';
+        document.getElementById('sec-otp-sim-banner').innerHTML = `CAMPUS AUTH INTERCEPTOR (DEMO) // 2FA OTP for <strong>${esc(user.email)}</strong>: <strong style="font-size:1.05rem; letter-spacing:0.15em;">${otp}</strong>`;
+        toast(`Campus Auth Interceptor (Demo) OTP: ${otp}`, 'otp', 6500);
+      }
+
+      function proceedAuth(user) {
+        if (user.status === 'SUSPENDED') {
+          addAudit(user.email, 'Blocked login from SUSPENDED account', 'CRITICAL');
+          toast('Account suspended by Admin SecOps.', 'err');
+          return;
+        }
+        if (user.role === 'ADMIN' || db.security.student2FA) trigger2FA(user);
+        else issueSession(user);
+      }
+
+      /* ----------------------------------------------------------------------
+         MASTER RENDER & EVENT BINDINGS
+         ---------------------------------------------------------------------- */
+      function renderView() {
+        if (currentView === 'home') renderHome();
+        if (currentView === 'catalog') renderCatalog();
+        if (currentView === 'matcher') renderMatcher();
+        if (currentView === 'dashboard') renderDashboard();
+        if (currentView === 'admin') renderAdmin();
+      }
+
+      function bindEvents() {
+        // Hero floating SVGs + interactive pop + parallax
+        const cats = ['MCU', 'Comms', 'MCU', 'Sensor', 'Actuator', 'Power'];
+        cats.forEach((c, i) => { document.getElementById('hero-svg-' + (i + 1)).innerHTML = hwSVG(c, 26); });
+
+        const stage = document.getElementById('hw-stage');
+        stage.addEventListener('pointermove', (e) => {
+          const rect = stage.getBoundingClientRect();
+          const dx = (e.clientX - rect.left) / rect.width - 0.5;
+          const dy = (e.clientY - rect.top) / rect.height - 0.5;
+          stage.querySelectorAll('.hw-node').forEach((n, idx) => {
+            if (!n.classList.contains('popped')) {
+              const f = idx % 2 ? 18 : -14;
+              n.style.transform = `translate3d(${dx * f}px, ${dy * f}px, 0)`;
+            }
+          });
+        });
+
+        stage.querySelectorAll('.hw-node').forEach(node => {
+          node.addEventListener('click', () => {
+            stage.querySelectorAll('.hw-node').forEach(n => n.classList.remove('popped'));
+            node.classList.add('popped');
+            selectedHeroCid = node.dataset.cid;
+            document.getElementById('hw-spec-text').textContent = node.dataset.spec;
+            document.getElementById('hw-quick-req').style.display = 'inline-flex';
+          });
+        });
+        document.getElementById('hw-quick-req').addEventListener('click', () => {
+          if (selectedHeroCid) openRequestModal(selectedHeroCid);
+        });
+
+        // Boot & Reset
+        document.getElementById('btn-skip-boot').addEventListener('click', hideBoot);
+        document.getElementById('btn-replay-boot').addEventListener('click', replayBoot);
+
+        async function resetAll() {
+          db = await createSeedDB();
+          saveDB();
+          renderAuthHeader();
+          navTo('home');
+          toast('Expo demo database reset.');
+        }
+        document.getElementById('btn-footer-reset').addEventListener('click', resetAll);
+        document.getElementById('btn-admin-reset').addEventListener('click', resetAll);
+
+        document.getElementById('btn-export-log').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(db.auditLogs, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'recircuit-audit-log.json';
+          a.click();
+          toast('Audit JSON exported.');
+        });
+
+        // Global delegation
+        document.addEventListener('click', (e) => {
+          const nav = e.target.closest('[data-nav]');
+          if (nav) { navTo(nav.dataset.nav); return; }
+
+          const close = e.target.closest('[data-close]');
+          if (close) { document.getElementById(close.dataset.close).classList.remove('open'); return; }
+
+          const secTab = e.target.closest('[data-sec-tab]');
+          if (secTab) { switchSecTab(secTab.dataset.secTab); return; }
+
+          const reqBtn = e.target.closest('.btn-req-open');
+          if (reqBtn) { openRequestModal(reqBtn.dataset.id); return; }
+
+          const pickG = e.target.closest('.btn-pick-google');
+          if (pickG) {
+            const u = db.users.find(x => x.id === pickG.dataset.uid);
+            if (u) proceedAuth(u);
+            return;
+          }
+
+          const dtab = e.target.closest('[data-dtab]');
+          if (dtab) { dashTab = dtab.dataset.dtab; renderDashboard(); return; }
+
+          const atab = e.target.closest('[data-atab]');
+          if (atab) { adminTab = atab.dataset.atab; renderAdmin(); return; }
+
+          const lf = e.target.closest('[data-lfilt]');
+          if (lf) { logFilter = lf.dataset.lfilt; renderAdmin(); return; }
+
+          const retBtn = e.target.closest('.btn-ret-tx');
+          if (retBtn) {
+            const tx = db.transactions.find(t => t.id === retBtn.dataset.tx);
+            if (tx && tx.status === 'Active') {
+              tx.status = 'Returned';
+              const c = db.components.find(x => x.id === tx.compId);
+              if (c) c.avail = Math.min(c.qty, c.avail + tx.qty);
+              addAudit(currentUser()?.email || 'SYSTEM', `Returned ${tx.compName} (${tx.code})`, 'INFO');
+              renderView();
+              toast(`Returned ${tx.compName}. Stock restored.`);
+            }
+            return;
+          }
+
+          const delComp = e.target.closest('.btn-del-comp');
+          if (delComp) {
+            db.components = db.components.filter(c => c.id !== delComp.dataset.cid);
+            addAudit(currentUser()?.email || 'SYSTEM', `Removed listing ${delComp.dataset.cid}`, 'WARN');
+            renderView();
+            toast('Listing removed.');
+            return;
+          }
+
+          const uTog = e.target.closest('.btn-u-toggle');
+          if (uTog) {
+            const u = db.users.find(x => x.id === uTog.dataset.uid);
+            if (u) {
+              u.status = u.status === 'VERIFIED' ? 'SUSPENDED' : 'VERIFIED';
+              addAudit(currentUser().email, `Set ${u.email} status to ${u.status}`, u.status === 'SUSPENDED' ? 'WARN' : 'INFO');
+              renderAdmin();
+              toast(`${u.name} is now ${u.status}`);
+            }
+            return;
+          }
+
+          const kitBtn = e.target.closest('.btn-kit-req');
+          if (kitBtn) {
+            const user = currentUser();
+            if (!user) { toast('Sign in to request kit.', 'err'); openSecurityModal('student'); return; }
+            const bp = db.blueprints.find(b => b.id === kitBtn.dataset.bp);
+            if (!bp) return;
+            const ev = evalBlueprint(bp);
+            let count = 0;
+            ev.rows.forEach(r => {
+              if (r.comp && r.got > 0 && r.comp.avail >= r.got) {
+                r.comp.avail -= r.got;
+                db.transactions.unshift({
+                  id: 'tx' + Date.now() + count,
+                  compId: r.comp.id,
+                  compName: r.comp.name,
+                  userId: user.id,
+                  qty: r.got,
+                  mode: r.comp.mode,
+                  days: 14,
+                  tag: bp.title,
+                  status: r.comp.mode === 'Donate' ? 'Claimed' : 'Active',
+                  code: genCode(),
+                  saved: r.comp.val * r.got,
+                  grams: r.comp.grams * r.got,
+                  ts: Date.now()
+                });
+                count++;
+              }
+            });
+            if (count > 0) {
+              addAudit(user.email, `1-Click Kit Request: ${bp.title} (${count} parts)`, 'INFO');
+              renderMatcher();
+              toast(`Requested ${count} parts! Pickup codes in Dashboard.`);
+            }
+            return;
+          }
+
+          const bomDel = e.target.closest('.btn-bom-del');
+          if (bomDel) { bomDraft.splice(parseInt(bomDel.dataset.i, 10), 1); renderMatcher(); return; }
+        });
+
+        // Catalog Filters
+        ['cat-search', 'cat-cond', 'cat-sort', 'cat-avail'].forEach(id => {
+          document.getElementById(id).addEventListener('input', renderCatalog);
+          document.getElementById(id).addEventListener('change', renderCatalog);
+        });
+        document.getElementById('cat-pills').addEventListener('click', (e) => {
+          const p = e.target.closest('.cat-pill');
+          if (!p) return;
+          activeCat = p.dataset.cat;
+          document.querySelectorAll('#cat-pills .cat-pill').forEach(x => x.classList.remove('active'));
+          p.classList.add('active');
+          renderCatalog();
+        });
+
+        // Custom BOM Builder
+        document.getElementById('btn-bom-add').addEventListener('click', () => {
+          const kw = document.getElementById('bom-kw').value.trim();
+          const qty = Math.max(1, parseInt(document.getElementById('bom-qty').value, 10) || 1);
+          if (!kw) return;
+          bomDraft.push({ kw, qty });
+          document.getElementById('bom-kw').value = '';
+          renderMatcher();
+        });
+        document.getElementById('bom-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('bom-title').value.trim();
+          if (!title || !bomDraft.length) { toast('Add title & at least 1 part.', 'err'); return; }
+          db.blueprints.unshift({ id: 'bp' + Date.now(), title, reqs: [...bomDraft] });
+          bomDraft = [];
+          document.getElementById('bom-title').value = '';
+          saveDB();
+          renderMatcher();
+          toast('Custom BOM matched!');
+        });
+
+        // List Part Form
+        document.getElementById('list-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const user = currentUser();
+          if (!user) { toast('Sign in to list hardware.', 'err'); openSecurityModal('student'); return; }
+          const qty = parseInt(document.getElementById('lf-qty').value, 10);
+          const item = {
+            id: 'c' + Date.now(),
+            name: document.getElementById('lf-name').value.trim(),
+            cat: document.getElementById('lf-cat').value,
+            mode: document.getElementById('lf-mode').value,
+            cond: document.getElementById('lf-cond').value,
+            qty,
+            avail: qty,
+            val: parseInt(document.getElementById('lf-val').value, 10) || 200,
+            grams: 25,
+            owner: user.id,
+            loc: document.getElementById('lf-loc').value.trim(),
+            spec: document.getElementById('lf-spec').value.trim(),
+            ts: Date.now()
+          };
+          db.components.unshift(item);
+          addAudit(user.email, `Listed ${item.name} (${item.mode} x${qty})`, 'INFO');
+          e.target.reset();
+          toast(`${item.name} published!`);
+          navTo('catalog');
+        });
+
+        // Google OAuth Chooser Controls
+        document.getElementById('btn-open-google').addEventListener('click', openGoogleChooser);
+        document.getElementById('btn-reg-google').addEventListener('click', openGoogleChooser);
+        document.getElementById('btn-google-back').addEventListener('click', () => {
+          document.getElementById('sec-google-panel').style.display = 'none';
+          document.getElementById('sec-main-panel').style.display = 'block';
+        });
+        document.getElementById('form-google-custom').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = document.getElementById('gc-name').value.trim();
+          const dept = document.getElementById('gc-dept').value;
+          const email = document.getElementById('gc-email').value.trim().toLowerCase();
+          let u = db.users.find(x => x.email.toLowerCase() === email);
+          if (!u) {
+            u = {
+              id: dept.slice(0, 3).toUpperCase() + '-2026-' + Math.floor(100 + Math.random() * 899),
+              email,
+              name,
+              dept,
+              role: 'STUDENT',
+              provider: 'Google OAuth (Sim)',
+              passHash: await hashPass('google_oauth_sim'),
+              status: 'VERIFIED',
+              color: '#34d399'
+            };
+            db.users.push(u);
+            saveDB();
+          }
+          e.target.reset();
+          proceedAuth(u);
+        });
+
+        // Campus Student Login
+        document.getElementById('btn-fill-stu').addEventListener('click', () => {
+          document.getElementById('sl-id').value = 'ECE-2026-042';
+          document.getElementById('sl-pass').value = 'student123';
+        });
+        document.getElementById('form-stu-login').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (updateLockoutUI()) return;
+          const ident = document.getElementById('sl-id').value.trim().toLowerCase();
+          const hash = await hashPass(document.getElementById('sl-pass').value);
+          const u = db.users.find(x => x.role === 'STUDENT' && (x.id.toLowerCase() === ident || x.email.toLowerCase() === ident));
+          if (!u || u.passHash !== hash) { recordFailure(ident, 'Invalid student credentials'); return; }
+          proceedAuth(u);
+        });
+
+        // Password Strength Meter
+        document.getElementById('sr-pass').addEventListener('input', (e) => {
+          const v = e.target.value;
+          let s = 0;
+          if (v.length >= 6) s++;
+          if (/[A-Z]/.test(v)) s++;
+          if (/[0-9]/.test(v)) s++;
+          if (/[^A-Za-z0-9]/.test(v)) s++;
+          const labels = ['Weak', 'Fair', 'Strong', 'Cyber-Grade'];
+          const colors = ['var(--rose)', 'var(--amber)', 'var(--cyan-bright)', 'var(--emerald-bright)'];
+          const idx = Math.max(0, Math.min(3, s - 1));
+          document.getElementById('pw-strength-lbl').textContent = v ? labels[idx] : '';
+          const fill = document.getElementById('pw-strength-fill');
+          fill.style.width = v ? ((idx + 1) * 25) + '%' : '0%';
+          fill.style.background = colors[idx];
+        });
+
+        // Student Register
+        document.getElementById('form-stu-reg').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = document.getElementById('sr-email').value.trim().toLowerCase();
+          const roll = document.getElementById('sr-roll').value.trim().toUpperCase();
+          if (db.users.some(x => x.email.toLowerCase() === email || x.id.toUpperCase() === roll)) {
+            toast('Email or Roll No already registered.', 'err');
+            return;
+          }
+          const u = {
+            id: roll,
+            email,
+            name: document.getElementById('sr-name').value.trim(),
+            dept: document.getElementById('sr-dept').value,
+            role: 'STUDENT',
+            provider: 'Campus Account',
+            passHash: await hashPass(document.getElementById('sr-pass').value),
+            status: 'VERIFIED',
+            color: '#22d3ee'
+          };
+          db.users.push(u);
+          addAudit(u.email, `Registered Campus Account (${u.id})`, 'INFO');
+          e.target.reset();
+          proceedAuth(u);
+        });
+
+        // Specialized Admin Email Live Domain Check + Login
+        const admEmailInput = document.getElementById('al-email');
+        const admDomInd = document.getElementById('adm-domain-ind');
+        function checkAdminDomainUI() {
+          const v = admEmailInput.value.trim().toLowerCase();
+          if (v.endsWith(ADMIN_DOMAIN)) {
+            admDomInd.className = 'badge b-emerald';
+            admDomInd.textContent = 'AUTHORIZED DOMAIN';
+          } else {
+            admDomInd.className = 'badge b-rose';
+            admDomInd.textContent = 'SPECIALIZED ADMIN EMAIL REQUIRED';
+          }
+        }
+        admEmailInput.addEventListener('input', checkAdminDomainUI);
+
+        document.getElementById('btn-fill-adm').addEventListener('click', () => {
+          admEmailInput.value = 'admin@recircuit.deepthinkers.edu';
+          document.getElementById('al-pass').value = 'DeepThinkers@2026';
+          checkAdminDomainUI();
+        });
+
+        document.getElementById('form-adm-login').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (updateLockoutUI()) return;
+          const denyBox = document.getElementById('adm-deny-box');
+          denyBox.style.display = 'none';
+          const email = admEmailInput.value.trim().toLowerCase();
+
+          if (db.security.strictAdminDomain && (!email.endsWith(ADMIN_DOMAIN) || !db.security.authorizedAdminEmails.includes(email))) {
+            denyBox.style.display = 'block';
+            denyBox.textContent = `ACCESS DENIED: ${email} is not an authorized ${ADMIN_DOMAIN} Admin ID. Incident logged.`;
+            addAudit(email || 'UNKNOWN', `UNAUTHORIZED_ADMIN_EMAIL blocked (${email})`, 'CRITICAL');
+            toast('Unauthorized Admin Email blocked & logged!', 'err');
+            return;
+          }
+
+          const hash = await hashPass(document.getElementById('al-pass').value);
+          const u = db.users.find(x => x.role === 'ADMIN' && x.email.toLowerCase() === email);
+          if (!u || u.passHash !== hash) {
+            recordFailure(email, 'Invalid Admin Master Passkey');
+            return;
+          }
+          proceedAuth(u);
+        });
+
+        // 2FA OTP Form
+        document.getElementById('btn-cancel-2fa').addEventListener('click', () => {
+          pending2FA = null;
+          document.getElementById('sec-2fa-panel').style.display = 'none';
+          document.getElementById('sec-main-panel').style.display = 'block';
+        });
+        document.getElementById('form-2fa').addEventListener('submit', (e) => {
+          e.preventDefault();
+          if (updateLockoutUI() || !pending2FA) return;
+          if (document.getElementById('otp-input').value.trim() === pending2FA.otp) {
+            const u = pending2FA.user;
+            pending2FA = null;
+            issueSession(u);
+          } else {
+            recordFailure(pending2FA.user.email, '2FA OTP verification failed');
+          }
+        });
+      }
+
+      /* ----------------------------------------------------------------------
+         BOOT
+         ---------------------------------------------------------------------- */
+      window.addEventListener('DOMContentLoaded', async () => {
+        try {
+          const raw = localStorage.getItem(DB_KEY);
+          db = raw ? JSON.parse(raw) : await createSeedDB();
+          if (!raw) saveDB();
+        } catch (_) {
+          db = await createSeedDB();
+          saveDB();
+        }
+        initBgCanvas();
+        bindEvents();
+        renderAuthHeader();
+        renderHome();
+        bootTimer = setTimeout(hideBoot, 3200);
+      });
+    })();
+  </script>
+</body>
+</html>
